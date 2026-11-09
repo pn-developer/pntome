@@ -163,19 +163,12 @@ class PNTomeGoApp extends Application.AudioContentProviderApp {
         BookmarkApply.handle(msg);
     }
 
-    //! PING handler: reply with a PONG carrying our stored pairingId, then send a
-    //! STATS message alongside it so the phone always has current library stats
-    //! whenever it pings (Req 5.3, overview §5.1). Only reached for messages that
-    //! already passed validation and the pairing-identity filter in ControlChannel,
-    //! so a stored pairing exists and its pairingId matches the PING. If for any
-    //! reason there is no usable pairingId we simply don't reply (a PONG requires a
-    //! pairingId per the shared envelope).
-    //!
-    //! Ordering: the PONG goes out FIRST (it is the liveness reply the phone is
-    //! waiting on), then STATS is sent best-effort — a stats read/transmit failure
-    //! must never prevent the PONG or crash the PING handler / app (Req 8.5). The
-    //! STATS send uses the SAME pairingId the PONG carries. Never logs the secret
-    //! (Req 7.3).
+    //! PING handler (the phone's "Refresh stats"): reply with PONG, then STATS, then the
+    //! audiobook BOOKMARKs and pending debug LOG lines, strictly one transmit at a time — see
+    //! PingReply for why they must not be fired back to back (Req 5.3, PL-4.1). Only reached for
+    //! messages that already passed validation and the pairing-identity filter in ControlChannel.
+    //! Without a usable pairingId we don't reply (a PONG requires one per the shared envelope).
+    //! Never logs the secret (Req 7.3).
     function onPing(msg as Dictionary) as Void {
         var control = _control;
         if (control == null) {
@@ -185,44 +178,7 @@ class PNTomeGoApp extends Application.AudioContentProviderApp {
         if (pairingId == null) {
             return;
         }
-        var pong = Messages.buildPong(pairingId);
-        control.transmit(pong, null, null);
-
-        // Best-effort STATS alongside the PONG — never let a failure here affect
-        // the PONG that already went out (Req 5.3, 8.5).
-        sendStats(control, pairingId);
-
-        // Audiobook bookmarks, one BOOKMARK message per book, strictly one in flight
-        // (PL-4.1). Best-effort; never throws.
-        BookmarkSender.sendAll(control.method(:transmit), pairingId);
-
-        // Debug aid: forward unsent watch log lines to the phone, one per message (logcat tag
-        // PNTome.Watch). Only from here — the phone's "Refresh stats" PING — never from the
-        // short-lived sync process. See DebugLog.
-        DebugLog.sendPending(control, pairingId);
-    }
-
-    //! Send a STATS message carrying the CURRENT persisted library stats to the
-    //! phone (Req 5.3). Unlike the after-sync path (Downloader.updateAndSendStats),
-    //! this does NOT recompute — a PING is not a sync — so it reads what the last
-    //! sync wrote via StatsStore.load() and its defensive accessors. Before the
-    //! first sync load() returns null, which yields fileCount/folderCount 0 and a
-    //! null lastSyncAt; Messages.buildStats omits lastSyncAt when null so the phone
-    //! shows "never synced" (Req 5.4). Wrapped so a stats read/transmit failure can
-    //! never crash the PING handler or the app (Req 8.5). Never logs the secret
-    //! (Req 7.3).
-    private function sendStats(control as ControlChannel, pairingId as String) as Void {
-        try {
-            var stats = StatsStore.load();
-            var fileCount = StatsStore.fileCountOf(stats);
-            var folderCount = StatsStore.folderCountOf(stats);
-            var lastSyncAt = StatsStore.lastSyncAtOf(stats);
-            var msg = Messages.buildStats(pairingId, fileCount, folderCount, lastSyncAt);
-            control.transmit(msg, null, null);
-        } catch (ex) {
-            // Best-effort — a stats read/transmit failure must not affect the PONG
-            // already sent, nor crash the PING handler (Req 8.5).
-        }
+        PingReply.start(control, pairingId);
     }
 
     //! Resolve the pairingId to echo in the PONG: prefer the stored record's id,
