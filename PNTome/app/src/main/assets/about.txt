@@ -1,0 +1,26 @@
+# PNTome
+
+PNTome copies your music and audiobooks from this phone to a Garmin watch over your local Wi-Fi, so you can listen on the watch with Bluetooth headphones and leave the phone at home.
+
+It works together with PNTomeGo, the watch app, which you install on the watch from the Connect IQ Store.
+
+# What it does
+
+- Pick music and audiobook folders on the phone.
+- Pair the phone with the watch using a 6-digit code.
+- Sync: the watch downloads the tracks directly from the phone over Wi-Fi or the phone's hotspot.
+- Audiobooks keep their place: bookmarks are shared between the phone and the watch.
+- Play on the phone too, in the Player tab and in Android Auto.
+
+# Privacy
+
+PNTome has no accounts, ads or analytics, and sends nothing to the internet. Control messages go through Garmin Connect on this phone; audio files go only over your local network, straight from the phone to the watch. Transfers are not encrypted, so sync on a network you trust or on your own hotspot.
+
+# Author
+
+Pavel Nemec
+Source code and issues: https://github.com/pn-developer/pntome
+
+# License
+
+PNTome and PNTomeGo are free software under the Apache License 2.0. The Garmin Connect IQ SDKs are proprietary software of Garmin. See License for details and third-party components.

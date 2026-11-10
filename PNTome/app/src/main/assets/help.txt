@@ -1,0 +1,91 @@
+# Before you start
+
+- Install Garmin Connect on this phone, sign in, and make sure the watch is connected to it.
+- Install PNTomeGo on the watch from the Connect IQ Store.
+- For syncing, the watch must reach the phone over Wi-Fi: both on the same Wi-Fi network, or the watch connected to this phone's hotspot.
+
+# How it works
+
+The phone and the watch talk in two ways. Short control messages (pairing, sync requests, stats, bookmarks) go over Bluetooth through Garmin Connect. The music itself goes over Wi-Fi: during a sync the phone runs a small local server and the watch downloads the files from it.
+
+# Pair the watch
+
+1. On the watch, open PNTomeGo: go to Music, choose PNTomeGo as the music provider and open its folder list or sync screen. Keep it open.
+2. On the phone, open Settings and tap Pair.
+3. The phone shows a 6-digit code and the watch shows "Pair with phone" with the same code.
+4. Check that the codes match, then tap Confirm on the phone and press Select (Start) on the watch. Order doesn't matter; pairing finishes when both have confirmed.
+
+You have 2 minutes to confirm. Only one watch can be paired at a time.
+
+After pairing, Settings shows the watch with a coloured ring: green = online, red = offline. Tap the watch picture to check again. The same green or red dot is shown on the Settings tab icon.
+
+# Cancel or remove a pairing
+
+- While the code is shown: tap Cancel on the phone, or press Back on the watch (Reject).
+- To unpair later from the phone: Settings > Unpair. The watch forgets the pairing too when it is reachable.
+- To unpair from the watch: in the PNTomeGo folder list press Menu and answer "Cancel pairing?" with Yes.
+
+Music already on the watch stays there after unpairing. To pair again, follow "Pair the watch".
+
+# Add and remove music
+
+Use the Folders tab.
+
+- Tap + and pick a folder with the system folder picker. PNTome can read only the folders you pick. Subfolders are included.
+- Each folder shows its number of tracks and size. MP3 files are synced; other files are skipped.
+- Turn on the Audiobook chip if the folder is one book. Its files become chapters, in file-name order (name them 01, 02, ... 10 so they sort correctly). Use one folder per book.
+- Tap the bin icon to remove a folder. Your files on the phone are not deleted.
+- The refresh icon rescans all folders, for example after you copied new files. Folders are also rescanned when you open the tab and before every sync.
+
+Removing a folder or deleting files on the phone removes those tracks from the watch at the next sync.
+
+# Sync
+
+Use the Sync tab.
+
+1. Make sure the watch is paired and online, and that you have at least one folder.
+2. Tap Sync now. The phone rescans your folders and tells the watch what to download.
+3. The watch starts downloading on its own. Progress is shown on the phone ("X of Y tracks") and in a notification, which has a Cancel button.
+4. When it finishes you see "Sync complete" with the number of tracks synced, skipped (already on the watch) and removed.
+
+Only new tracks are downloaded; tracks already on the watch are skipped.
+
+If the watch doesn't start by itself, open PNTomeGo's sync screen on the watch (Music > PNTomeGo > sync) and press Select to confirm.
+
+During a sync the Sync tab shows "Serving on Wi-Fi" or "Serving on Hotspot" with the phone's address. If you use the phone's hotspot, turn the phone's own Wi-Fi off; otherwise the phone serves on Wi-Fi and the watch can't reach it.
+
+# Refresh stats and bookmarks
+
+On the Sync tab, the "On your watch" card shows how many files and folders are on the watch and when it last synced. Tap Refresh stats to ask the watch for current values. It needs the watch to be paired and online; "unknown" means the watch hasn't answered yet.
+
+Refresh stats also exchanges audiobook bookmarks: the Bookmarks card lists each book with its chapter and position and whether the phone or the watch wrote it last. The newer bookmark wins, so you can listen on the phone and continue on the watch, or the other way round. Bookmarks are also exchanged after every sync.
+
+# Listen on the phone
+
+Use the Player tab.
+
+- Folders: tap + to add a folder to the queue, or the play button to replace the queue with it and start.
+- Queue: tap any item to play it. Finished audiobook chapters have a green dot.
+- The bin icon at the top clears the queue.
+- Audiobooks continue where you stopped: finished chapters are marked done and playback starts at the next chapter and position.
+- At the bottom: previous, play/pause, next, the position slider, and for audiobooks -30 s and +30 s.
+
+PNTome also works in Android Auto, with Audiobooks, Music and Recently played.
+
+# Listen on the watch
+
+1. Connect Bluetooth headphones to the watch.
+2. Open Music and choose PNTomeGo as the provider.
+3. Pick a folder with Up/Down and press Select. Audiobooks are shown as "Book · name".
+4. For an audiobook choose Resume (continues a few seconds before where you stopped), Play from start, or Chapters.
+
+The watch saves your audiobook position when you pause, skip or finish a chapter.
+
+# Troubleshooting
+
+- "No Garmin watch found": open Garmin Connect and check that the watch is connected.
+- "PNTomeGo isn't installed on your watch": install it from the Connect IQ Store.
+- Pairing timed out: open PNTomeGo on the watch first, then tap Pair again.
+- Sync can't reach the watch, or says to connect to the same Wi-Fi: put the phone and the watch on the same Wi-Fi, or connect the watch to the phone's hotspot (with the phone's Wi-Fi off).
+- Sync stopped in the background: Android limits long background work. Open PNTome and start the sync again; tracks already copied are kept.
+- Stats stay "unknown": check that the watch shows online in Settings, then tap Refresh stats again.
