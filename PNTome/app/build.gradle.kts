@@ -1,5 +1,6 @@
 import com.google.protobuf.gradle.id
 import java.util.Properties
+import javax.inject.Inject
 
 plugins {
     alias(libs.plugins.android.application)
@@ -127,6 +128,41 @@ base.archivesName = "PNTome"
 // Room: export the DB schema to a versioned JSON file for migration tooling and tests.
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+// Settings > License: bundle the repository's LICENSE, NOTICE and THIRD_PARTY.md (one level above
+// the Gradle root) as assets under legal/, so the in-app text is always the file that ships in
+// the repo and never a hand-copied duplicate.
+abstract class CopyLegalTexts : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val sources: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val fs: FileSystemOperations
+
+    @TaskAction
+    fun copy() {
+        fs.sync {
+            from(sources) { into("legal") }
+            into(outputDir)
+        }
+    }
+}
+
+val copyLegalTexts = tasks.register<CopyLegalTexts>("copyLegalTexts") {
+    val repoRoot = rootProject.layout.projectDirectory.dir("..")
+    sources.from(repoRoot.file("LICENSE"), repoRoot.file("NOTICE"), repoRoot.file("THIRD_PARTY.md"))
+    outputDir.set(layout.buildDirectory.dir("generated/legalAssets"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copyLegalTexts, CopyLegalTexts::outputDir)
+    }
 }
 
 // Proto DataStore: generate lite Java bindings from .proto schemas under src/main/proto.

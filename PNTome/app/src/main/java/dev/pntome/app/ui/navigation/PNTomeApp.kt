@@ -23,18 +23,22 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import dev.pntome.app.ui.folders.FolderListScreen
 import dev.pntome.app.ui.pairing.PairingScreen
 import dev.pntome.app.ui.player.PlayerScreen
 import dev.pntome.app.ui.player.PlayerViewModel
+import dev.pntome.app.ui.settings.AppDocument
+import dev.pntome.app.ui.settings.DocumentScreen
 import dev.pntome.app.ui.sync.SyncScreen
 import dev.pntome.app.ui.theme.StatusOffline
 import dev.pntome.app.ui.theme.StatusOnline
 
 /**
  * Root composable: a Material 3 [Scaffold] with a bottom [NavigationBar] hosting the four
- * top-level destinations (Folders, Pairing, Sync, Player) wired through Navigation-Compose.
+ * top-level destinations (Settings, Folders, Sync, Player) wired through Navigation-Compose.
  *
  * Screens are empty placeholder stubs for task 1.3; feature content and ViewModels arrive
  * in later tasks.
@@ -76,10 +80,10 @@ fun PNTomeApp(
                             }
                         },
                         icon = {
-                            // The Pairing tab carries a live connectivity dot (green = online,
+                            // The Settings tab (home of pairing) carries a live connectivity dot (green = online,
                             // red = offline) whenever a watch is paired, mirroring the ring on
                             // the Pairing screen so status is visible from anywhere.
-                            if (destination.route == Route.Pairing && pairingStatus.paired) {
+                            if (destination.route == Route.Settings && pairingStatus.paired) {
                                 PairingTabIcon(
                                     icon = destination.icon,
                                     label = destination.label,
@@ -103,7 +107,18 @@ fun PNTomeApp(
             composable<Route.Folders> {
                 FolderListScreen()
             }
-            composable<Route.Pairing> { PairingScreen() }
+            navigation<Route.Settings>(startDestination = Route.SettingsHome) {
+                composable<Route.SettingsHome> {
+                    PairingScreen(
+                        onOpenDocument = { navController.navigate(Route.Document(it.name)) },
+                    )
+                }
+                composable<Route.Document> { entry ->
+                    val name = entry.toRoute<Route.Document>().doc
+                    val doc = AppDocument.entries.firstOrNull { it.name == name } ?: AppDocument.ABOUT
+                    DocumentScreen(doc = doc, onBack = { navController.popBackStack() })
+                }
+            }
             composable<Route.Sync> { SyncScreen() }
             composable<Route.Player> {
                 PlayerScreen(

@@ -5,12 +5,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -37,13 +41,14 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import dev.pntome.app.R
 import dev.pntome.app.domain.model.PairingRecord
+import dev.pntome.app.ui.settings.AppDocument
 import dev.pntome.app.ui.theme.StatusOffline
 import dev.pntome.app.ui.theme.StatusOnline
 import java.text.DateFormat
 import java.util.Date
 
 /**
- * Pairing destination (Req 4).
+ * Settings destination: the watch pairing card (Req 4) plus About / License / Help.
  *
  * Renders the pairing handshake state machine owned by [PairingViewModel]: a prompt to pair
  * (Req 4.1), the live 6-digit confirmation code with a Confirm affordance (Req 4.3, 4.4), the
@@ -58,6 +63,7 @@ import java.util.Date
 fun PairingScreen(
     modifier: Modifier = Modifier,
     viewModel: PairingViewModel = hiltViewModel(),
+    onOpenDocument: (AppDocument) -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -69,6 +75,7 @@ fun PairingScreen(
         onCancel = viewModel::cancel,
         onUnpair = viewModel::unpair,
         onRefreshStatus = viewModel::refreshReachability,
+        onOpenDocument = onOpenDocument,
     )
 }
 
@@ -87,62 +94,112 @@ fun PairingContent(
     onCancel: () -> Unit,
     onUnpair: () -> Unit,
     onRefreshStatus: () -> Unit = {},
+    onOpenDocument: (AppDocument) -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        topBar = { TopAppBar(title = { Text("Pairing") }) },
+        topBar = { TopAppBar(title = { Text("Settings") }) },
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            when (state) {
-                is PairingUiState.Idle ->
-                    if (state.paired != null) {
-                        PairedPeer(
-                            peer = state.paired,
-                            reachable = state.reachable,
-                            refreshing = state.refreshing,
-                            onRefreshStatus = onRefreshStatus,
-                            onUnpair = onUnpair,
-                        )
-                    } else {
-                        PairPrompt(onStartPairing = onStartPairing)
-                    }
-
-                is PairingUiState.Discovering -> Discovering()
-
-                is PairingUiState.AwaitingConfirm ->
-                    AwaitingConfirm(
-                        code = state.code,
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    PairingSection(
+                        state = state,
+                        onStartPairing = onStartPairing,
                         onConfirm = onConfirm,
                         onCancel = onCancel,
-                    )
-
-                is PairingUiState.Paired ->
-                    PairedPeer(
-                        peer = state.peer,
-                        // Pairing just completed over a live channel, so show it online; tapping
-                        // the watch still re-checks on demand.
-                        reachable = true,
-                        refreshing = false,
-                        onRefreshStatus = onRefreshStatus,
-                        header = "Paired with your watch",
                         onUnpair = onUnpair,
+                        onRefreshStatus = onRefreshStatus,
                     )
+                }
+            }
+            DocumentButtons(onOpenDocument = onOpenDocument)
+        }
+    }
+}
 
-                is PairingUiState.Error ->
-                    ErrorState(
-                        message = state.message,
-                        onRetry = onStartPairing,
-                        onDismiss = onCancel,
-                    )
+/** About / License / Help, side by side under the pairing card. */
+@Composable
+private fun DocumentButtons(onOpenDocument: (AppDocument) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        AppDocument.entries.forEach { doc ->
+            OutlinedButton(
+                onClick = { onOpenDocument(doc) },
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(doc.title, maxLines = 1)
             }
         }
+    }
+}
+
+/** Every [PairingUiState], rendered inside the Settings "watch" card. */
+@Composable
+private fun PairingSection(
+    state: PairingUiState,
+    onStartPairing: () -> Unit,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+    onUnpair: () -> Unit,
+    onRefreshStatus: () -> Unit,
+) {
+    when (state) {
+        is PairingUiState.Idle ->
+            if (state.paired != null) {
+                PairedPeer(
+                    peer = state.paired,
+                    reachable = state.reachable,
+                    refreshing = state.refreshing,
+                    onRefreshStatus = onRefreshStatus,
+                    onUnpair = onUnpair,
+                )
+            } else {
+                PairPrompt(onStartPairing = onStartPairing)
+            }
+
+        is PairingUiState.Discovering -> Discovering()
+
+        is PairingUiState.AwaitingConfirm ->
+            AwaitingConfirm(
+                code = state.code,
+                onConfirm = onConfirm,
+                onCancel = onCancel,
+            )
+
+        is PairingUiState.Paired ->
+            PairedPeer(
+                peer = state.peer,
+                // Pairing just completed over a live channel, so show it online; tapping
+                // the watch still re-checks on demand.
+                reachable = true,
+                refreshing = false,
+                onRefreshStatus = onRefreshStatus,
+                header = "Paired with your watch",
+                onUnpair = onUnpair,
+            )
+
+        is PairingUiState.Error ->
+            ErrorState(
+                message = state.message,
+                onRetry = onStartPairing,
+                onDismiss = onCancel,
+            )
     }
 }
 
