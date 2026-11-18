@@ -40,7 +40,14 @@ data class WatchStats(
         fun from(stats: Stats): WatchStats = WatchStats(
             fileCount = stats.fileCount,
             folderCount = stats.folderCount,
-            lastSyncAt = stats.lastSyncAt,
+            lastSyncAt = stats.lastSyncAt?.let(::toEpochMillis),
         )
+
+        /**
+         * The watch sends epoch **seconds** (Monkey C `Time.now().value()`); the UI uses millis.
+         * Values below 1e11 can only be seconds (1e11 ms is March 1973, 1e11 s is year 5138).
+         */
+        internal fun toEpochMillis(value: Long): Long =
+            if (value < 100_000_000_000L) value * 1000L else value
     }
 }

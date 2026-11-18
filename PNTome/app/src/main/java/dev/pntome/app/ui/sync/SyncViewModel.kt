@@ -179,6 +179,7 @@ class SyncViewModel @Inject constructor(
     private val controlChannel: ControlChannel,
     bookmarkDao: BookmarkDao,
     private val bookmarkPusher: dev.pntome.app.domain.bookmarks.BookmarkPusher,
+    private val watchStatsStore: dev.pntome.app.data.sync.WatchStatsStore,
 ) : ViewModel() {
 
     /**
@@ -195,6 +196,13 @@ class SyncViewModel @Inject constructor(
         // Req 7.3: accept only a STATS whose pairingId matches the active pairing so an old/other
         // pairing's counts never become the displayed value. Unpaired → force unknown (null), which
         // also discards any previously retained counts.
+        // Restore the last persisted stats for the current pairing (survives app restarts).
+        viewModelScope.launch {
+            val id = pairingStore.get()?.pairingId
+            if (id != null && watchStats.value == null) {
+                watchStats.value = watchStatsStore.load(id)
+            }
+        }
         viewModelScope.launch {
             controlChannel.incoming
                 .filterIsInstance<Stats>()
@@ -202,7 +210,9 @@ class SyncViewModel @Inject constructor(
                     val currentPairingId = pairingStore.get()?.pairingId
                     if (currentPairingId != null && stats.pairingId == currentPairingId) {
                         PNTomeLog.i(syncTag, "STATS received: files=${stats.fileCount} folders=${stats.folderCount} lastSyncAt=${stats.lastSyncAt}")
-                        watchStats.value = WatchStats.from(stats)
+                        val ui = WatchStats.from(stats)
+                        watchStats.value = ui
+                        watchStatsStore.save(currentPairingId, ui)
                     } else {
                         PNTomeLog.w(syncTag, "STATS ignored: pairingId mismatch (got=${stats.pairingId}, current=$currentPairingId)")
                         watchStats.value = null

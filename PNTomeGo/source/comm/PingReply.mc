@@ -1,6 +1,7 @@
 import Toybox.Lang;
 import Toybox.System;
 import Toybox.Communications;
+import Toybox.Timer;
 
 //! PingReply — answers the phone's PING ("Refresh stats") with PONG, then STATS, then the
 //! audiobook BOOKMARKs and (debug builds) the pending LOG lines.
@@ -58,6 +59,9 @@ class PingReplyChain extends Communications.ConnectionListener {
     private var _pairingId as String;
     private var _step as Number;
     private var _startedAt as Number;
+    private var _timer as Timer.Timer? = null;
+    private var _statsSent as Boolean = false;
+    private var _statsTries as Number = 0;
 
     function initialize(control as ControlChannel, pairingId as String) {
         ConnectionListener.initialize();
@@ -76,6 +80,7 @@ class PingReplyChain extends Communications.ConnectionListener {
         _step = STEP_PONG;
         try {
             _control.transmit(Messages.buildPong(_pairingId), null, self);
+            arm(4000);
         } catch (ex) {
             // ControlChannel.transmit already swallows failures; this is belt and braces.
             sendStats();
@@ -90,7 +95,47 @@ class PingReplyChain extends Communications.ConnectionListener {
         advance(false);
     }
 
+    //! Watchdog: Connect IQ sometimes never calls onComplete/onError (or a swallowed transmit
+    //! failure leaves no callback), which used to stall the chain before STATS.
+    private function arm(ms as Number) as Void {
+        try {
+            var t = _timer;
+            if (t == null) {
+                t = new Timer.Timer();
+                _timer = t;
+            }
+            t.stop();
+            t.start(method(:onTimer), ms, false);
+        } catch (ex) {
+        }
+    }
+
+    private function disarm() as Void {
+        try {
+            var t = _timer;
+            if (t != null) {
+                t.stop();
+            }
+        } catch (ex) {
+        }
+    }
+
+    function onTimer() as Void {
+        if (_step == STEP_PONG) {
+            DebugLog.log("ping", "PONG no callback, sending STATS anyway");
+            sendStats();
+        } else if (_step == STEP_STATS) {
+            if (!_statsSent && _statsTries < 4) {
+                sendStats();
+            } else {
+                DebugLog.log("ping", "STATS no callback");
+                finish();
+            }
+        }
+    }
+
     private function advance(ok as Boolean) as Void {
+        disarm();
         if (_step == STEP_PONG) {
             DebugLog.log("ping", "PONG " + (ok ? "sent" : "FAILED"));
             sendStats();
@@ -103,11 +148,18 @@ class PingReplyChain extends Communications.ConnectionListener {
     //! Step 2: current library stats (best effort even when the PONG failed).
     private function sendStats() as Void {
         _step = STEP_STATS;
+        _statsTries += 1;
+        _statsSent = false;
         try {
-            _control.transmit(PingReply.buildStats(_pairingId), null, self);
+            // Direct call (not ControlChannel.transmit) so a synchronous failure is visible
+            // here and can be retried instead of being swallowed.
+            Communications.transmit(PingReply.buildStats(_pairingId) as Communications.TransmitType,
+                null, self);
+            _statsSent = true;
+            arm(5000);
         } catch (ex) {
-            DebugLog.log("ping", "STATS build FAILED " + DebugLog.describe(ex));
-            finish();
+            DebugLog.log("ping", "STATS transmit FAILED " + DebugLog.describe(ex));
+            arm(1000);
         }
     }
 
@@ -118,6 +170,7 @@ class PingReplyChain extends Communications.ConnectionListener {
             return;
         }
         _step = STEP_DONE;
+        disarm();
         if (PingReply.active == self) {
             PingReply.active = null;
         }
