@@ -46,12 +46,12 @@ after each task, and check that the existing tests stay green (HS-4.1).
   - _Reqs: HS-3.3_
 
 - [ ] 6. Manual verification (hardware, design §6)
-  - [~] 6.1 Hotspot only. Expect:
+  - [ ] 6.1 Hotspot only. Expect:
         - `HTTP server started at … (HOTSPOT)`;
         - `/media` 200s;
         - the `Hotspot · …` label;
         - the watch `DL: progress` reaching the full size.
-  - [~] 6.2 No network → the new guidance message.
-  - [~] 6.3 Home Wi-Fi: unchanged behaviour (regression).
-  - [~] 6.4 Confirm the fēnix 6 band and security limits (2.4 GHz, WPA2), then update HS-3.3
+  - [ ] 6.2 No network → the new guidance message.
+  - [ ] 6.3 Home Wi-Fi: unchanged behaviour (regression).
+  - [ ] 6.4 Confirm the fēnix 6 band and security limits (2.4 GHz, WPA2), then update HS-3.3
         and INSTALL.md.

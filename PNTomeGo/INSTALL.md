@@ -202,6 +202,7 @@ cd pn_gsound/PNTomeGo
 ./build.sh                 # release, fenix6spro -> build/PNTomeGo-fenix6spro.prg
 ./build.sh --debug         # debug build (diagnostic log, see below)
 ./build.sh fenix847mm      # fenix 8    -> build/PNTomeGo-fenix847mm.prg
+./build.sh fenix8solar51mm # fenix 8 Solar 51 mm -> build/PNTomeGo-fenix8solar51mm.prg
 ./build.sh fenix6pro /tmp/PNTomeGo.prg   # explicit output path
 ```
 
@@ -227,6 +228,17 @@ Override the SDK or key via `CIQ_SDK` / `CIQ_DEVKEY` env vars. Supported device 
 from `manifest.xml`: `fenix6spro`, `fenix6pro`, `fenix6xpro`, `fenix843mm`, `fenix847mm`,
 `fenix8pro47mm`, `fenix8solar47mm`, `fenix8solar51mm`. (Installed device ids live under
 `~/.Garmin/ConnectIQ/Devices`.)
+
+**Example: fēnix 8 Solar 51 mm.** The device id is `fenix8solar51mm` (not `fenix851mm`; ids
+that are not in the SDK device list make `monkeyc` fail). Other fēnix 8 sizes: `fenix8solar47mm`,
+`fenix847mm` (AMOLED 47 mm), `fenix843mm` (AMOLED 43 mm), `fenix8pro47mm`.
+
+```bash
+cd PNTomeGo
+./build.sh fenix8solar51mm        # -> build/PNTomeGo-fenix8solar51mm.prg
+# then copy it to the watch (USB mass storage), e.g.:
+cp build/PNTomeGo-fenix8solar51mm.prg /media/$USER/GARMIN/GARMIN/APPS/
+```
 
 Under the hood this just calls `monkeyc`; the equivalent raw command is:
 
