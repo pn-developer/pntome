@@ -354,7 +354,8 @@ module MediaDiag {
         try {
             var it = Media.getContentRefIter({ :contentType => Media.CONTENT_TYPE_AUDIO });
             var n = 0;
-            var ref = it.next();
+            // null when the cache has no audio; calling next() on null is an uncatchable crash.
+            var ref = it == null ? null : it.next();
             while (ref != null && n < MAX_REFS) {
                 if (n < 3) {
                     DebugLog.log(tag, "cached[" + n.toString() + "] id=" + DebugLog.shape(ref.getId()));

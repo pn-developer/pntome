@@ -138,6 +138,9 @@ class Downloader {
     //! Diagnostic: media cache size before the current download, and the last logged progress step.
     private var _cacheBefore as Long = 0l;
     private var _lastProgressLogged as Number = -1;
+    //! Last percent passed to Communications.notifySyncProgress (-1 = none yet), so the watch's
+    //! sync screen is only updated when the integer percent goes up.
+    private var _lastSysPct as Number = -1;
 
     //! Maximum download attempts for a single track before its failure is recorded
     //! and the loop moves on (Req 4.7). A small fixed bound: the initial try plus
@@ -187,6 +190,7 @@ class Downloader {
             _failed = 0;
             _attempts = 0;
             _lastProgressPct = -1;
+            _lastSysPct = -1;
 
             // Nothing to download (all deduped away, or an empty manifest) →
             // finish immediately. 7.6 will still reconcile deletions; 7.7 refines.
@@ -269,7 +273,7 @@ class Downloader {
             if (!(candidate instanceof Dictionary)) {
                 // Defensive: a non-dict slipped through → count as processed, skip.
                 advanceCursor();
-                _done++;
+                trackDone();
                 continue;
             }
             var mime = (candidate as Dictionary).get(Messages.FIELD_MIME);
@@ -279,7 +283,7 @@ class Downloader {
                 // without issuing a request (task 7.2, Req 4.2).
                 _skippedUnsupported++;
                 advanceCursor();
-                _done++;
+                trackDone();
                 continue;
             }
             // Found a downloadable track at the cursor.
@@ -300,7 +304,7 @@ class Downloader {
             // A per-track setup failure must not crash the whole sync (Req 8.5):
             // record it as a failure, advance, and keep going with the next track.
             _failed++;
-            _done++;
+            trackDone();
             advanceCursor();
             issueNext();
         }
@@ -375,6 +379,20 @@ class Downloader {
                 DebugLog.log("DL", "progress " + totalBytesTransferred.toString() + "/"
                     + (fileSize == null ? "?" : fileSize.toString()) + "B");
             }
+            // Move the watch's sync screen while a file is still arriving: finished tracks plus
+            // the fraction of the current one. Float math avoids 32-bit overflow on large files.
+            // Capped at 99 so 100% only appears once the last track is stored.
+            if (fileSize != null && fileSize > 0 && _total > 0) {
+                var frac = totalBytesTransferred.toFloat() / fileSize.toFloat();
+                if (frac > 1.0) {
+                    frac = 1.0;
+                }
+                var pct = (((_done.toFloat() + frac) * 100.0) / _total.toFloat()).toNumber();
+                if (pct > 99) {
+                    pct = 99;
+                }
+                notifySystemProgress(pct);
+            }
         } catch (ex) {
         }
     }
@@ -438,7 +456,7 @@ class Downloader {
             // even that fails, release the system sync.
             try {
                 _failed++;
-                _done++;
+                trackDone();
                 advanceCursor();
                 issueNext();
             } catch (ex2) {
@@ -468,7 +486,7 @@ class Downloader {
             DebugLog.log("DL", "track NOT stored (track null?=" + (track == null).toString()
                 + " mediaId null?=" + (mediaId == null).toString() + ")");
             _failed++;
-            _done++;
+            trackDone();
             advanceCursor();
             issueNext();
             return;
@@ -530,12 +548,7 @@ class Downloader {
         DebugLog.log("DL", "stored idx=" + _cursor.toString() + " cacheAfter=" + cacheAfter.toString()
             + " added=" + (cacheAfter - _cacheBefore).toString() + "B");
 
-        _done++;
-        Communications.notifySyncProgress(progressPercent());
-        // Mirror progress to the phone via a periodic SYNC_STATUS, throttled to
-        // integer-percent changes (task 7.5, Req 4.3). The system side already saw
-        // notifySyncProgress above; this is the phone-facing counterpart.
-        emitProgress();
+        trackDone();
         advanceCursor();
         issueNext();
     }
@@ -571,7 +584,7 @@ class Downloader {
     //! the next track — one missing file must not abort the whole sync.
     private function handleNotFound() as Void {
         _failed++;
-        _done++;
+        trackDone();
         advanceCursor();
         issueNext();
     }
@@ -594,7 +607,7 @@ class Downloader {
         }
         // Retries exhausted → record the failure and continue with the next track.
         _failed++;
-        _done++;
+        trackDone();
         advanceCursor();
         issueNext();
     }
@@ -710,6 +723,33 @@ class Downloader {
         return null;
     }
 
+    //! Count the current track as processed (stored, failed or skipped) and report progress to
+    //! both the watch's sync screen and the phone. Every outcome moves the percentage, so the
+    //! watch and the phone show the same done/total.
+    private function trackDone() as Void {
+        _done++;
+        notifySystemProgress(progressPercent());
+        // Phone-facing counterpart, throttled to integer-percent changes (task 7.5, Req 4.3).
+        emitProgress();
+    }
+    //! Pass `pct` to Communications.notifySyncProgress when it is higher than the last value
+    //! sent. Never throws (a progress update must not break the sync).
+    private function notifySystemProgress(pct as Number) as Void {
+        if (pct <= _lastSysPct) {
+            return;
+        }
+        // Log only when the tens digit changes: the debug ring keeps just 40 lines.
+        var logIt = (pct / 10) != (_lastSysPct / 10) || _lastSysPct < 0;
+        _lastSysPct = pct;
+        try {
+            Communications.notifySyncProgress(pct);
+            if (logIt) {
+                DebugLog.log("DL", "sysProgress " + pct.toString() + "%");
+            }
+        } catch (ex) {
+            DebugLog.log("DL", "sysProgress FAILED " + DebugLog.describe(ex));
+        }
+    }
     //! Overall sync progress as an integer percent 0..100 for notifySyncProgress,
     //! computed from processed tracks over the total. Guards total == 0 (returns
     //! 100 — nothing to do is fully done) and clamps to 100.

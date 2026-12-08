@@ -20,3 +20,10 @@ fdroid/keystore*
 
 # Release/CI output directory
 out/
+
+# IDE and editor files
+.idea/
+DEADJOE
+
+# Local deploy configuration
+.deploy_env

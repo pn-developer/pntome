@@ -381,7 +381,13 @@ module Repo {
 
             // Collect first, delete after: don't mutate the cache while iterating it.
             var orphans = [] as Array<Media.ContentRef>;
+            // getContentRefIter returns null when the cache has no audio. Calling next() on null
+            // is a fatal "Failed invoking <symbol>" that try/catch cannot catch: it kills the sync
+            // process before notifySyncComplete, and the watch shows "Media error".
             var it = Media.getContentRefIter({ :contentType => Media.CONTENT_TYPE_AUDIO });
+            if (it == null) {
+                return deleted;
+            }
             var ref = it.next();
             var scanned = 0;
             while (ref != null && scanned < 500) {
@@ -424,7 +430,13 @@ module Repo {
                     }
                 }
             }
+            // getContentRefIter returns null when the cache has no audio. Calling next() on null
+            // is a fatal "Failed invoking <symbol>" that try/catch cannot catch: it kills the sync
+            // process before notifySyncComplete, and the watch shows "Media error".
             var it = Media.getContentRefIter({ :contentType => Media.CONTENT_TYPE_AUDIO });
+            if (it == null) {
+                return false;
+            }
             var ref = it.next();
             var scanned = 0;
             while (ref != null && scanned < 500) {

@@ -1,0 +1,15 @@
+# Target device serial number or emulator name (leave blank to auto-select first connected device)
+
+#a31
+#DEVICE_NAME="RZCTB137ZRX"
+
+#s25u
+DEVICE_NAME=:R5CYA0JVR0W"
+
+# Build variant to compile and deploy (e.g., debug, release)
+BUILD_VARIANT="release"
+
+PACKAGE_TO_DEPLOY="app/build/outputs/apk/debug/PNTome-debug.apk"
+# Optional package name and main activity for auto-launching after install
+PACKAGE_NAME="com.pntome"
+MAIN_ACTIVITY=".MainActivity"
