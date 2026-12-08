@@ -141,6 +141,13 @@ class Downloader {
     //! Last percent passed to Communications.notifySyncProgress (-1 = none yet), so the watch's
     //! sync screen is only updated when the integer percent goes up.
     private var _lastSysPct as Number = -1;
+    //! Last-sync report (SyncReport): tracks stored, one "<id8>=<reason>" entry per track that
+    //! was not stored, and the response code of the last request (the reason when retries run out).
+    private var _stored as Number = 0;
+    private var _reportEntries as Array<String> = [] as Array<String>;
+    private var _lastCode as Number = 0;
+    //! Delivers the end-of-sync messages; kept referenced while its transmits are pending.
+    private var _finalSender as FinalSender? = null;
 
     //! Maximum download attempts for a single track before its failure is recorded
     //! and the loop moves on (Req 4.7). A small fixed bound: the initial try plus
@@ -191,6 +198,9 @@ class Downloader {
             _attempts = 0;
             _lastProgressPct = -1;
             _lastSysPct = -1;
+            _stored = 0;
+            _reportEntries = [] as Array<String>;
+            _lastCode = 0;
 
             // Nothing to download (all deduped away, or an empty manifest) →
             // finish immediately. 7.6 will still reconcile deletions; 7.7 refines.
@@ -199,6 +209,9 @@ class Downloader {
                 return;
             }
 
+            // Initial last-sync report snapshot (see trackDone), in case the first download
+            // already takes the sync process down.
+            SyncReport.save(SyncReport.build(_total, 0, 0, 0, "interrupted", _reportEntries));
             // Let the phone know the sync has begun (done=0) before the first
             // request goes out, so its progress UI updates immediately rather than
             // only after the first track lands (task 7.5, Req 4.3). `state` is a
@@ -282,6 +295,7 @@ class Downloader {
                 // Unsupported format: can't set :mediaEncoding → skip + count
                 // without issuing a request (task 7.2, Req 4.2).
                 _skippedUnsupported++;
+                recordEntry("unsupported");
                 advanceCursor();
                 trackDone();
                 continue;
@@ -303,8 +317,7 @@ class Downloader {
         } catch (ex) {
             // A per-track setup failure must not crash the whole sync (Req 8.5):
             // record it as a failure, advance, and keep going with the next track.
-            _failed++;
-            trackDone();
+            trackFailed("setup");
             advanceCursor();
             issueNext();
         }
@@ -437,6 +450,7 @@ class Downloader {
         // Diagnostic: the HTTP status of every track download (non-200 codes explain skipped tracks;
         // negative codes are Connect IQ transport errors such as BLE_CONNECTION_UNAVAILABLE).
         DebugLog.log("DL", "resp code=" + responseCode.toString() + " idx=" + _cursor.toString());
+        _lastCode = responseCode;
         try {
             if (responseCode == 200) {
                 // Pass as a plain Object? so the handle-extraction stays duck-typed
@@ -455,8 +469,7 @@ class Downloader {
             // current track as failed, advance, and try to keep the loop moving; if
             // even that fails, release the system sync.
             try {
-                _failed++;
-                trackDone();
+                trackFailed("exception");
                 advanceCursor();
                 issueNext();
             } catch (ex2) {
@@ -485,8 +498,7 @@ class Downloader {
             // Count it as a failure and move on (Req 4.7 spirit; never crash).
             DebugLog.log("DL", "track NOT stored (track null?=" + (track == null).toString()
                 + " mediaId null?=" + (mediaId == null).toString() + ")");
-            _failed++;
-            trackDone();
+            trackFailed("nomedia");
             advanceCursor();
             issueNext();
             return;
@@ -530,9 +542,11 @@ class Downloader {
         } catch (ex instanceof Lang.StorageFullException) {
             // Terminal storage error: finish() owns the final error SYNC_STATUS
             // (single emission point — task 7.7), so we do NOT transmit here.
+            recordEntry("storage");
             finish("storage full");
             return;
         } catch (ex) {
+            recordEntry("storage");
             finish("storage error");
             return;
         }
@@ -548,6 +562,7 @@ class Downloader {
         DebugLog.log("DL", "stored idx=" + _cursor.toString() + " cacheAfter=" + cacheAfter.toString()
             + " added=" + (cacheAfter - _cacheBefore).toString() + "B");
 
+        _stored++;
         trackDone();
         advanceCursor();
         issueNext();
@@ -583,8 +598,7 @@ class Downloader {
     //! (Req 8.3). Record it as a failure, count it toward done, and continue with
     //! the next track — one missing file must not abort the whole sync.
     private function handleNotFound() as Void {
-        _failed++;
-        trackDone();
+        trackFailed("404");
         advanceCursor();
         issueNext();
     }
@@ -606,8 +620,7 @@ class Downloader {
             return;
         }
         // Retries exhausted → record the failure and continue with the next track.
-        _failed++;
-        trackDone();
+        trackFailed(_lastCode.toString());
         advanceCursor();
         issueNext();
     }
@@ -723,11 +736,36 @@ class Downloader {
         return null;
     }
 
+    //! Count the current track as FAILED with `reason` (for the last-sync report) and as processed.
+    //! Call before advanceCursor(), so the entry names the right track.
+    private function trackFailed(reason as String) as Void {
+        _failed++;
+        recordEntry(reason);
+        trackDone();
+    }
+    //! Add a "<id8>=<reason>" entry for the track at the cursor to the last-sync report (capped at
+    //! SyncReport.MAX_ENTRIES; the counts stay exact). Never throws.
+    private function recordEntry(reason as String) as Void {
+        try {
+            if (_reportEntries.size() >= SyncReport.MAX_ENTRIES) {
+                return;
+            }
+            var track = currentTrack();
+            var id = (track == null) ? null : track.get(Messages.FIELD_ID);
+            _reportEntries.add(SyncReport.entry(id, reason));
+            DebugLog.log("DL", "report " + SyncReport.entry(id, reason));
+        } catch (ex) {
+        }
+    }
     //! Count the current track as processed (stored, failed or skipped) and report progress to
     //! both the watch's sync screen and the phone. Every outcome moves the percentage, so the
     //! watch and the phone show the same done/total.
     private function trackDone() as Void {
         _done++;
+        // Running snapshot: if the sync process dies before finish(), the phone still sees how
+        // far it got. finish() overwrites it with the final outcome.
+        SyncReport.save(SyncReport.build(_total, _stored, _failed, _skippedUnsupported,
+            "interrupted", _reportEntries));
         notifySystemProgress(progressPercent());
         // Phone-facing counterpart, throttled to integer-percent changes (task 7.5, Req 4.3).
         emitProgress();
@@ -795,19 +833,40 @@ class Downloader {
     private function transmitStatus(state as String, error as String?) as Void {
         try {
             var control = _control;
-            if (control == null) {
+            var msg = statusMessage(state, _done, _total, error);
+            if (control == null || msg == null) {
                 return;
             }
-            var pairingId = _pairing.get(Protocol.KEY_PAIRING_ID);
-            if (!(pairingId instanceof String) || (pairingId as String).equals("")) {
-                return;
-            }
-            var msg = Messages.buildSyncStatus(
-                pairingId as String, state, _done, _total, 0, error);
             control.transmit(msg, null, null);
         } catch (ex) {
             // Progress to the phone is best-effort (Req 8.5).
         }
+    }
+
+    //! The pairingId to put on outgoing messages, or null when there is none usable (then
+    //! nothing is sent — the phone drops messages without the right pairingId, Req 4.6).
+    private function pairingIdOrNull() as String? {
+        var pairingId = _pairing.get(Protocol.KEY_PAIRING_ID);
+        if (!(pairingId instanceof String) || (pairingId as String).equals("")) {
+            return null;
+        }
+        return pairingId as String;
+    }
+
+    //! A SYNC_STATUS with the given counts plus this sync's outcome counts (stored / failed /
+    //! skipped), so the phone can tell "N of N processed" from "N of N stored". Null without a
+    //! pairingId.
+    private function statusMessage(state as String, done as Number, total as Number,
+            error as String?) as Dictionary? {
+        var pairingId = pairingIdOrNull();
+        if (pairingId == null) {
+            return null;
+        }
+        var msg = Messages.buildSyncStatus(pairingId, state, done, total, 0, error);
+        msg.put(Messages.FIELD_STORED, _stored);
+        msg.put(Messages.FIELD_FAILED, _failed);
+        msg.put(Messages.FIELD_SKIPPED, _skippedUnsupported);
+        return msg;
     }
 
     //! Read a String field from a track dict via the shared FIELD_* key, or null
@@ -878,29 +937,30 @@ class Downloader {
             return;
         }
         _finished = true;
+        // Save the last-sync report FIRST, so the STATS below (and every later "Refresh stats")
+        // carry it. A cancelled sync is reported as error "cancelled".
+        SyncReport.save(SyncReport.build(_total, _stored, _failed, _skippedUnsupported,
+            error != null ? error : (_cancelled ? "cancelled" : null), _reportEntries));
+        var messages = [] as Array<Dictionary>;
         try {
+            var finalStatus = null as Dictionary?;
+            var stats = null as Dictionary?;
             if (error != null) {
                 // Failure: one final SYNC_STATUS with the non-null error. No
-                // reconcile, no stats (keep what was stored — Req 4.9/8.2).
-                transmitStatus("error", error);
+                // reconcile, no stats update (keep what was stored — Req 4.9/8.2).
+                finalStatus = statusMessage("error", _done, _total, error);
+                stats = statsMessage(false);
             } else if (_cancelled) {
                 // Cancel (task 7.8): stop after the in-flight track, keep every
                 // track stored before the cancel (Req 4.8 — no reconcile, no
-                // deletion, no STATS). The final SYNC_STATUS carries a NON-NULL
+                // deletion, no stats update). The final SYNC_STATUS carries a NON-NULL
                 // error label ("cancelled") so the phone can reach a terminal
-                // state. PNTome's SyncOrchestrator.collectStatuses terminalizes
-                // ONLY on error != null (→ SyncState.Error) or done >= total (→
-                // SyncState.Completed); a cancel has done < total, so a status
-                // with no error would land in the "else" branch and leave the
-                // phone parked in SyncState.Running forever (§8.4: the phone
-                // treats `state` as opaque and resolves from counts/error). We do
-                // NOT fake done==total (that would misreport a partial cancel as a
-                // full success and persist a wrong summary), so the cancellation
-                // is signalled as the error label instead — the only choice that
-                // both terminalizes the phone and tells the truth about the
-                // partial sync. The label is a short, non-sensitive string; the
-                // secret is never logged (Req 7.3).
-                transmitStatus("cancelled", "cancelled");
+                // state: PNTome's SyncOrchestrator terminalizes on error != null or
+                // done >= total, and a cancel has done < total. We do NOT fake
+                // done==total (that would misreport a partial cancel as a full
+                // success).
+                finalStatus = statusMessage("cancelled", _done, _total, "cancelled");
+                stats = statsMessage(false);
             } else {
                 // Clean completion (design §8.4 order: reconcile → stats →
                 // completion).
@@ -910,20 +970,33 @@ class Downloader {
                 // Now that the index matches the manifest, remove every cached audio file the
                 // library no longer references (clears leftovers from earlier syncs).
                 Repo.sweepOrphanedMedia();
-                transmitFinalSuccess();
-                updateAndSendStats();
+                finalStatus = finalSuccessMessage();
+                stats = statsMessage(true);
+            }
+            if (finalStatus != null) {
+                messages.add(finalStatus);
+            }
+            if (stats != null) {
+                messages.add(stats);
             }
             // Diagnostic wrap-up BEFORE releasing the sync: outcome counts and what the SYSTEM
             // media cache really holds (size + cached ids). Compare with the stored mediaIds above.
             DebugLog.log("DL", "finish err=" + (error == null ? "none" : error)
                 + " done=" + _done.toString() + "/" + _total.toString()
+                + " stored=" + _stored.toString()
                 + " failed=" + _failed.toString() + " unsupported=" + _skippedUnsupported.toString());
             MediaDiag.snapshot("DL");
-
-            Communications.notifySyncComplete(error);
         } catch (ex) {
-            // Never let completion crash the sync process (Req 8.5). A reconcile /
-            // status / stats failure must still release the system sync.
+            // Never let completion crash the sync process (Req 8.5); still send whatever was
+            // built and release the system sync below.
+        }
+        // Deliver the final status and STATS one at a time, THEN call notifySyncComplete
+        // (FinalSender). The phone keeps its server up until the final status arrives.
+        try {
+            var sender = new FinalSender(_control, messages, error);
+            _finalSender = sender;
+            sender.start();
+        } catch (ex) {
             try {
                 Communications.notifySyncComplete(error);
             } catch (ex2) {
@@ -942,31 +1015,17 @@ class Downloader {
     //! pairingId-guarded exactly like transmitStatus (Req 4.6): no channel or no
     //! usable pairingId → no-op; a transmit failure can't break the sync (Req 8.5);
     //! never logs (Req 7.3).
-    private function transmitFinalSuccess() as Void {
-        try {
-            var control = _control;
-            if (control == null) {
-                return;
-            }
-            var pairingId = _pairing.get(Protocol.KEY_PAIRING_ID);
-            if (!(pairingId instanceof String) || (pairingId as String).equals("")) {
-                return;
-            }
-            // done == total → unambiguous success counts. Report the larger of the work-set size
-            // and the MANIFEST size: when every track was already on the watch the work set is 0,
-            // and a "0 of 0" status never completes on the phone (it falls back to its own count).
-            // After a clean pass every manifest track is on the watch, so N of N is accurate.
-            var count = _total;
-            var manifestTracks = _manifest.get(Messages.FIELD_TRACKS);
-            if (manifestTracks instanceof Array && (manifestTracks as Array).size() > count) {
-                count = (manifestTracks as Array).size();
-            }
-            var msg = Messages.buildSyncStatus(
-                pairingId as String, "done", count, count, 0, null);
-            control.transmit(msg, null, null);
-        } catch (ex) {
-            // Progress to the phone is best-effort (Req 8.5).
+    private function finalSuccessMessage() as Dictionary? {
+        // done == total → unambiguous "the watch is finished" counts. Report the larger of the
+        // work-set size and the MANIFEST size: when every track was already on the watch the work
+        // set is 0, and a "0 of 0" status never completes on the phone (it falls back to its own
+        // count). Whether the tracks were actually STORED is in the stored/failed/skipped fields.
+        var count = _total;
+        var manifestTracks = _manifest.get(Messages.FIELD_TRACKS);
+        if (manifestTracks instanceof Array && (manifestTracks as Array).size() > count) {
+            count = (manifestTracks as Array).size();
         }
+        return statusMessage("done", count, count, null);
     }
 
     //! Recompute + persist the post-sync library stats, then send a STATS message
@@ -984,30 +1043,26 @@ class Downloader {
     //! The STATS transmit carries the pairingId (Req 4.6 — the phone drops a
     //! message without the correct pairingId) and is best-effort / wrapped
     //! (Req 8.5). Never logs (Req 7.3).
-    private function updateAndSendStats() as Void {
+    private function statsMessage(update as Boolean) as Dictionary? {
         try {
-            // Compute + persist via StatsStore (the authoritative stats path). The
-            // returned dict is in the Messages FIELD_* shape, so we read the fields
-            // back through StatsStore's defensive accessors to build the message.
+            var pairingId = pairingIdOrNull();
+            if (pairingId == null) {
+                return null;
+            }
+            if (!update) {
+                // Error / cancel: don't touch lastSyncAt (it means the last SUCCESSFUL sync);
+                // send the stored stats plus the last-sync report, like a PING reply.
+                return PingReply.buildStats(pairingId);
+            }
+            // Compute + persist via StatsStore (the authoritative stats path).
             var stats = StatsStore.updateFromRepo();
-            var fileCount = StatsStore.fileCountOf(stats);
-            var folderCount = StatsStore.folderCountOf(stats);
-            var lastSyncAt = StatsStore.lastSyncAtOf(stats);
-
-            // Send STATS to the phone (pairingId-guarded — Req 4.6).
-            var control = _control;
-            if (control == null) {
-                return;
-            }
-            var pairingId = _pairing.get(Protocol.KEY_PAIRING_ID);
-            if (!(pairingId instanceof String) || (pairingId as String).equals("")) {
-                return;
-            }
-            var msg = Messages.buildStats(
-                pairingId as String, fileCount, folderCount, lastSyncAt);
-            control.transmit(msg, null, null);
+            var msg = Messages.buildStats(pairingId, StatsStore.fileCountOf(stats),
+                StatsStore.folderCountOf(stats), StatsStore.lastSyncAtOf(stats));
+            SyncReport.putInto(msg);
+            return msg;
         } catch (ex) {
-            // Stats update/send is best-effort — never crash completion (Req 8.5).
+            // Stats are best-effort — never crash completion (Req 8.5).
+            return null;
         }
     }
 

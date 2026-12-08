@@ -22,7 +22,9 @@ import dev.pntome.app.net.server.WifiGuard
 import dev.pntome.app.net.server.WifiStatus
 import kotlinx.coroutines.CancellationException
 import dev.pntome.app.net.server.TransferProgress
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,6 +38,15 @@ import javax.inject.Singleton
 
 /** Minimum gap between projected server-progress updates (logs/notification), unless a track finished. */
 private const val SERVER_PROGRESS_INTERVAL_MS = 1000L
+
+/** How long to wait for the watch's final `SYNC_STATUS` after the server has sent every file. */
+internal const val FINAL_STATUS_TIMEOUT_MS = 120_000L
+
+/** Give up when neither the watch nor the server has shown any activity for this long. */
+internal const val IDLE_TIMEOUT_MS = 300_000L
+
+/** How often the timeouts are checked. */
+internal const val TIMEOUT_TICK_MS = 2_000L
 
 /**
  * Orchestration core of a sync (design §5.6; Req 5.6, 5.7, 6.1–6.6, 8.3).
@@ -111,6 +122,15 @@ class SyncOrchestrator @Inject constructor(
      * released in its `finally`; a concurrent caller fails [Mutex.tryLock] and returns.
      */
     private val syncMutex = Mutex()
+
+    /** See [FINAL_STATUS_TIMEOUT_MS]; a var so unit tests can shorten it. */
+    internal var finalStatusTimeoutMs: Long = FINAL_STATUS_TIMEOUT_MS
+
+    /** See [IDLE_TIMEOUT_MS]; a var so unit tests can shorten it. */
+    internal var idleTimeoutMs: Long = IDLE_TIMEOUT_MS
+
+    /** See [TIMEOUT_TICK_MS]; a var so unit tests can shorten it. */
+    internal var timeoutTickMs: Long = TIMEOUT_TICK_MS
 
     /**
      * Run a sync end-to-end, suspending until it reaches a terminal state
@@ -318,9 +338,15 @@ class SyncOrchestrator @Inject constructor(
      *    "Preparing".
      *
      * Precedence: a watch error is terminal immediately. Otherwise whichever source shows more
-     * completed tracks wins the progress projection, and completion resolves when **either** the
-     * watch reports all tracks done **or** the server has fully served every track. Completion
-     * persists a [SyncSummary] (Req 6.3, 8.3).
+     * completed tracks wins the progress projection. Completion resolves ONLY when the watch
+     * reports all tracks done: the server having sent every byte does not mean the watch stored
+     * the files, and stopping the server then broke the watch's retries of a failed track.
+     * Completion persists a [SyncSummary] (Req 6.3, 8.3).
+     *
+     * Timeouts: once the server has sent every file the watch gets [finalStatusTimeoutMs] to send
+     * its final status; independently, [idleTimeoutMs] without any watch or server activity ends
+     * the sync. Both end as [SyncState.Error] with a message pointing at "Refresh stats", where
+     * the watch's own last-transfer report shows what it stored.
      *
      * @param serverUrl the bound LAN `http://ip:port`, forwarded onto each [SyncState.Running]
      *   so the UI can show it (Req 5.8).
@@ -340,6 +366,9 @@ class SyncOrchestrator @Inject constructor(
         // Server-progress throttle state (see the ProgressEvent.Server branch).
         var lastServerEmitMs = 0L
         var lastServerComplete = -1
+        // Timeout state: last event from either source, and when the server finished sending.
+        var lastActivityMs = System.currentTimeMillis()
+        var serverDoneAtMs: Long? = null
 
         val watchEvents = controlChannel.incoming
             .filterIsInstance<SyncStatus>()
@@ -348,9 +377,36 @@ class SyncOrchestrator @Inject constructor(
             .filterNotNull()
             .map<TransferProgress, ProgressEvent> { ProgressEvent.Server(it) }
 
-        merge(watchEvents, serverEvents).collectUntil({ terminal != null }) { event ->
+        val ticks = flow<ProgressEvent> {
+            while (true) {
+                delay(timeoutTickMs)
+                emit(ProgressEvent.Tick)
+            }
+        }
+
+        merge(watchEvents, serverEvents, ticks).collectUntil({ terminal != null }) { event ->
             when (event) {
+                is ProgressEvent.Tick -> {
+                    val now = System.currentTimeMillis()
+                    val doneAt = serverDoneAtMs
+                    if (doneAt != null && now - doneAt > finalStatusTimeoutMs) {
+                        logger.w(tag, "no final SYNC_STATUS ${now - doneAt}ms after the server sent everything")
+                        terminal = SyncState.Error(
+                            "All files were sent, but the watch did not confirm them. " +
+                                "Tap Refresh stats to see what the watch stored."
+                        )
+                    } else if (now - lastActivityMs > idleTimeoutMs) {
+                        logger.w(tag, "no watch/server activity for ${now - lastActivityMs}ms")
+                        terminal = SyncState.Error(
+                            "The watch stopped responding. Tap Refresh stats to see what it stored."
+                        )
+                    }
+                    // A tick changes nothing on screen.
+                    return@collectUntil
+                }
+
                 is ProgressEvent.Watch -> {
+                    lastActivityMs = System.currentTimeMillis()
                     val status = event.status
                     if (status.pairingId != pairing.pairingId) {
                         logger.w(tag, "SYNC_STATUS ignored: pairingId mismatch (got=${status.pairingId})")
@@ -370,12 +426,13 @@ class SyncOrchestrator @Inject constructor(
                     watchDone = status.done
                     watchBytes = status.bytesDone
                     if (total > 0 && status.done >= total) {
-                        terminal = complete(done = status.done, total = total)
+                        terminal = complete(done = status.done, total = total, status = status)
                         return@collectUntil
                     }
                 }
 
                 is ProgressEvent.Server -> {
+                    lastActivityMs = System.currentTimeMillis()
                     serverProgress = event.progress
                     val p0 = event.progress
                     // Throttle: the monitor emits on every ~4 KB chunk. Projecting each one meant a
@@ -397,9 +454,11 @@ class SyncOrchestrator @Inject constructor(
                             (event.progress.speedBytesPerSec?.let { " speed=${it}B/s" } ?: "")
                     )
                     val p = event.progress
-                    if (p.tracksTotal > 0 && p.tracksComplete >= p.tracksTotal) {
-                        terminal = complete(done = p.tracksComplete, total = p.tracksTotal)
-                        return@collectUntil
+                    if (p.tracksTotal > 0 && p.tracksComplete >= p.tracksTotal && serverDoneAtMs == null) {
+                        // Everything was sent; keep the server up until the watch confirms (the
+                        // watch may still retry a track it failed to store).
+                        serverDoneAtMs = System.currentTimeMillis()
+                        logger.i(tag, "server sent every track; waiting for the watch's final status")
                     }
                 }
             }
@@ -428,10 +487,14 @@ class SyncOrchestrator @Inject constructor(
     }
 
     /** Persist a success [SyncSummary] and build the terminal [SyncState.Completed] (Req 6.3, 8.3). */
-    private suspend fun complete(done: Int, total: Int): SyncState {
+    private suspend fun complete(done: Int, total: Int, status: SyncStatus? = null): SyncState {
+        // A newer watch reports what it really stored this run; tracks it failed or skipped then
+        // count as skipped instead of synced.
+        val notStored = (status?.failed ?: 0) + (status?.skipped ?: 0)
+        val synced = (done - notStored).coerceAtLeast(0)
         val summary = SyncSummary(
-            syncedCount = done,
-            skippedCount = (total - done).coerceAtLeast(0),
+            syncedCount = synced,
+            skippedCount = (total - synced).coerceAtLeast(0),
             removedCount = 0,
             lastSyncAt = System.currentTimeMillis(),
             error = null
@@ -481,6 +544,8 @@ private suspend inline fun <T> Flow<T>.collectUntil(
 private sealed interface ProgressEvent {
     data class Watch(val status: SyncStatus) : ProgressEvent
     data class Server(val progress: TransferProgress) : ProgressEvent
+    /** Periodic timeout check. */
+    data object Tick : ProgressEvent
 }
 
 /** Sentinel used by [collectUntil] to break out of a `collect` without surfacing an error. */

@@ -148,6 +148,44 @@ class MessageCodecTest {
     }
 
     @Test
+    fun `STATS map with the last-sync report decodes`() {
+        // Shape of the watch's Dictionary after the SDK turns it into a Map: Integers, Strings.
+        val map = mapOf(
+            "v" to 1, "type" to "STATS", "pairingId" to pairingId,
+            "fileCount" to 0, "folderCount" to 0, "lastSyncAt" to 1_700_000_000,
+            "rptAt" to 1_700_000_100, "rptTotal" to 14, "rptStored" to 0, "rptFailed" to 14,
+            "rptSkipped" to 0, "rptError" to "interrupted", "rptFails" to "a1b2c3d4=-1005",
+        )
+        val result = MessageCodec.decodeAndValidateFromAny(map, expectedPairingId = pairingId)
+        assertTrue("expected Valid, got $result", result is DecodeResult.Valid)
+        val stats = (result as DecodeResult.Valid).message as Stats
+        assertEquals(1_700_000_100L, stats.rptAt)
+        assertEquals(14, stats.rptTotal)
+        assertEquals(14, stats.rptFailed)
+        assertEquals("interrupted", stats.rptError)
+        assertEquals("a1b2c3d4=-1005", stats.rptFails)
+    }
+
+    @Test
+    fun `SYNC_STATUS map with outcome counts decodes, and without them too`() {
+        val base = mapOf(
+            "v" to 1, "type" to "SYNC_STATUS", "pairingId" to pairingId,
+            "state" to "done", "done" to 14, "total" to 14, "bytesDone" to 0,
+        )
+        val withCounts = MessageCodec.decodeAndValidateFromAny(
+            base + mapOf("stored" to 2, "failed" to 12, "skipped" to 0), pairingId
+        ) as DecodeResult.Valid
+        val status = withCounts.message as SyncStatus
+        assertEquals(2, status.stored)
+        assertEquals(12, status.failed)
+        assertEquals(0, status.skipped)
+        val old = (MessageCodec.decodeAndValidateFromAny(base, pairingId) as DecodeResult.Valid)
+            .message as SyncStatus
+        assertEquals(null, old.stored)
+        assertEquals(null, old.failed)
+    }
+
+    @Test
     fun `decodeAndValidateFromAny still accepts a legacy JSON String payload`() {
         val json = MessageCodec.encode(PairConfirm(pairingId = pairingId))
         val result = MessageCodec.decodeAndValidateFromAny(json, expectedPairingId = pairingId)

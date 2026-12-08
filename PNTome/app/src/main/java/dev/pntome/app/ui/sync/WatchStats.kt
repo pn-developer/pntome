@@ -34,6 +34,8 @@ data class WatchStats(
     val fileCount: Int,
     val folderCount: Int,
     val lastSyncAt: Long?,
+    /** The watch's report of its last sync (newer watch builds), or null. */
+    val report: TransferReport? = null,
 ) {
     companion object {
         /** Project a validated wire [Stats] message into the UI model (Req 7.1). */
@@ -41,6 +43,7 @@ data class WatchStats(
             fileCount = stats.fileCount,
             folderCount = stats.folderCount,
             lastSyncAt = stats.lastSyncAt?.let(::toEpochMillis),
+            report = TransferReport.from(stats),
         )
 
         /**

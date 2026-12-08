@@ -147,6 +147,9 @@ fun SyncContent(
                 onRefresh = onRefreshStatsClicked,
             )
 
+            // The watch's own report of its last sync, incl. failed files; hidden when none.
+            LastTransferSection(transfer = state.lastTransfer)
+
             // Bookmarks per book with the device they came from (PL-4.5); hidden when none.
             BookmarkSection(rows = state.bookmarks)
         }
@@ -196,6 +199,69 @@ private fun WatchStatsSection(
             }
         }
     }
+}
+
+/**
+ * "Last transfer" card: what the watch says it stored in its last sync, and every file it did not
+ * store with the reason (from the watch's report in STATS). Hidden when there is no report.
+ */
+@Composable
+internal fun LastTransferSection(transfer: LastTransferUi?) {
+    if (transfer == null) return
+    val r = transfer.report
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = "Last transfer",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (r.at != null) {
+                WatchStatRow(label = "Ended", value = formatTimestamp(r.at))
+            }
+            if (r.total == 0 && r.error == null) {
+                Text("Nothing new to transfer.", style = MaterialTheme.typography.bodyMedium)
+            } else {
+                WatchStatRow(label = "Stored", value = "${r.stored} of ${r.total}")
+                if (r.failed > 0) WatchStatRow(label = "Failed", value = r.failed.toString())
+                if (r.skipped > 0) WatchStatRow(label = "Skipped", value = r.skipped.toString())
+            }
+            if (r.error != null) {
+                WatchStatRow(label = "Stopped early", value = describeStop(r.error))
+            }
+            transfer.failedFiles.forEach { row ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(text = row.name, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = row.reason,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+            val unlisted = r.failed + r.skipped - transfer.failedFiles.size
+            if (unlisted > 0) {
+                Text(
+                    text = "and $unlisted more not listed",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** Readable text for the watch's "stopped early" label. */
+internal fun describeStop(error: String): String = when (error) {
+    "interrupted" -> "interrupted (the watch app stopped before finishing)"
+    "cancelled" -> "cancelled"
+    "unauthorized" -> "pairing rejected, pair again"
+    else -> error
 }
 
 /** "Bookmarks" card: one row per book with "Ch N · mm:ss" and the source device (PL-4.5, 4.6). */

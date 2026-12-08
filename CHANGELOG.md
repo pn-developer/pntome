@@ -10,12 +10,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Player tab (4th tab): add a folder to the queue or replace the queue with it, clear the queue, cover art, album name and transport controls. Audiobooks resume at the next chapter and position, with finished chapters marked by a green dot.
+- Sync screen: "Last transfer" card with the watch's own report of its last sync: tracks stored, failed and skipped, why it stopped early, and each failed file with the reason.
 
 ### Changed
 
 - Playback moved from the Folders screen (play buttons and mini-player) to the Player tab.
 
 - License changed from GPL-3.0-or-later to Apache-2.0
+- The phone now waits for the watch's final sync status before it stops its server, instead of stopping once every file was sent. The sync ends with an error when the watch does not confirm within 2 minutes of the last file, or shows no activity for 5 minutes.
+- Watch: the sync progress now moves for failed and skipped tracks too, and while a file is downloading.
+- Watch: the final sync status and stats are sent one at a time before the sync is released, so they are not dropped.
+
+### Fixed
+
+- Watch: a sync no longer crashes at the end ("Media error", all downloads lost) when the media cache has no audio to iterate.
 
 ## [0.1.0] - Unreleased
 

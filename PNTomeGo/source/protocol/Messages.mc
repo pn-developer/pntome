@@ -78,6 +78,11 @@ module Messages {
     const FIELD_TOTAL = "total";
     const FIELD_BYTES_DONE = "bytesDone";
     const FIELD_ERROR = "error";
+    //! SYNC_STATUS outcome counts for this sync's work set (optional; added for the phone's
+    //! "Last transfer" view): tracks stored, failed, skipped (unsupported format).
+    const FIELD_STORED = "stored";
+    const FIELD_FAILED = "failed";
+    const FIELD_SKIPPED = "skipped";
     const FIELD_FILE_COUNT = "fileCount";
     const FIELD_FOLDER_COUNT = "folderCount";
     const FIELD_LAST_SYNC_AT = "lastSyncAt";

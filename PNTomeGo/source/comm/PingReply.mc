@@ -44,8 +44,11 @@ module PingReply {
     //! is recomputed: before the first sync this yields 0/0 and no lastSyncAt ("never", Req 5.4).
     function buildStats(pairingId as String) as Dictionary {
         var stats = StatsStore.load();
-        return Messages.buildStats(pairingId, StatsStore.fileCountOf(stats),
+        var msg = Messages.buildStats(pairingId, StatsStore.fileCountOf(stats),
             StatsStore.folderCountOf(stats), StatsStore.lastSyncAtOf(stats));
+        // Last-sync report (stored count, failures) so the phone can show what really happened.
+        SyncReport.putInto(msg);
+        return msg;
     }
 }
 

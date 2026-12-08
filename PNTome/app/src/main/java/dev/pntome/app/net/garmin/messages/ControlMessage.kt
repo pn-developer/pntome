@@ -99,6 +99,10 @@ data class SyncRequest(
  * @property total total number of tracks to sync.
  * @property bytesDone bytes transferred so far.
  * @property error optional error message when the sync failed.
+ * @property stored tracks of this run's work set the watch downloaded and stored (newer watch
+ *   builds only; null from older ones).
+ * @property failed tracks of this run's work set that failed (newer watch builds only).
+ * @property skipped tracks skipped as an unsupported format (newer watch builds only).
  */
 @Serializable
 @SerialName("SYNC_STATUS")
@@ -109,6 +113,9 @@ data class SyncStatus(
     @SerialName("total") val total: Int,
     @SerialName("bytesDone") val bytesDone: Long,
     @SerialName("error") val error: String? = null,
+    @SerialName("stored") val stored: Int? = null,
+    @SerialName("failed") val failed: Int? = null,
+    @SerialName("skipped") val skipped: Int? = null,
     @SerialName("v") override val v: Int = PROTOCOL_VERSION
 ) : ControlMessage()
 
@@ -118,6 +125,18 @@ data class SyncStatus(
  * @property fileCount number of files currently on the watch.
  * @property folderCount number of folders currently on the watch.
  * @property lastSyncAt epoch-millis timestamp of the last successful sync, or null if never.
+ *
+ * The `rpt*` fields are the watch's report of its LAST sync (newer watch builds only; all null
+ * from older ones or before the first sync), see `SyncReport.mc` on the watch:
+ * @property rptAt when that sync ended (epoch seconds, like the watch's `lastSyncAt`).
+ * @property rptTotal tracks the sync had to process (new tracks only).
+ * @property rptStored tracks downloaded and stored.
+ * @property rptFailed tracks that failed.
+ * @property rptSkipped tracks skipped as an unsupported format.
+ * @property rptError why the sync stopped early (`cancelled`, `interrupted`, `storage full`, ...),
+ *   or null when it ran to the end.
+ * @property rptFails one `<idPrefix>=<reason>` entry per track not stored, `;`-separated, at most
+ *   20 entries. `idPrefix` is the first 8 characters of the track id.
  */
 @Serializable
 @SerialName("STATS")
@@ -126,6 +145,13 @@ data class Stats(
     @SerialName("fileCount") val fileCount: Int,
     @SerialName("folderCount") val folderCount: Int,
     @SerialName("lastSyncAt") val lastSyncAt: Long? = null,
+    @SerialName("rptAt") val rptAt: Long? = null,
+    @SerialName("rptTotal") val rptTotal: Int? = null,
+    @SerialName("rptStored") val rptStored: Int? = null,
+    @SerialName("rptFailed") val rptFailed: Int? = null,
+    @SerialName("rptSkipped") val rptSkipped: Int? = null,
+    @SerialName("rptError") val rptError: String? = null,
+    @SerialName("rptFails") val rptFails: String? = null,
     @SerialName("v") override val v: Int = PROTOCOL_VERSION
 ) : ControlMessage()
 

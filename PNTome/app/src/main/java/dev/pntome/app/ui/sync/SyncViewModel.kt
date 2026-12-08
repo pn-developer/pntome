@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.pntome.app.data.folders.BookmarkDao
 import dev.pntome.app.data.folders.FolderRepository
+import dev.pntome.app.data.folders.TrackDao
 import dev.pntome.app.data.pairing.PairingStore
 import dev.pntome.app.data.sync.SyncSummaryStore
 import dev.pntome.app.domain.model.SyncState
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -59,6 +61,8 @@ data class SyncUiState(
     val lastSummary: SyncSummary? = null,
     val watchStats: WatchStats? = null,
     val bookmarks: List<BookmarkRow> = emptyList(),
+    /** The watch's report of its last sync with failed files resolved to names, or null. */
+    val lastTransfer: LastTransferUi? = null,
 ) {
 
     /** True while a sync is in a non-terminal, active phase (Preparing or Running). */
@@ -121,6 +125,7 @@ data class SyncUiState(
             lastSummary: SyncSummary?,
             watchStats: WatchStats? = null,
             bookmarks: List<BookmarkRow> = emptyList(),
+            lastTransfer: LastTransferUi? = null,
         ): SyncUiState = SyncUiState(
             syncState = syncState,
             isPaired = isPaired,
@@ -131,6 +136,8 @@ data class SyncUiState(
             watchStats = if (isPaired) watchStats else null,
             // PL-4.6: the phone's own bookmarks do not depend on pairing or STATS.
             bookmarks = bookmarks,
+            // Comes from STATS, so it follows the same pairing rule as watchStats.
+            lastTransfer = if (isPaired) lastTransfer else null,
         )
     }
 }
@@ -180,6 +187,7 @@ class SyncViewModel @Inject constructor(
     bookmarkDao: BookmarkDao,
     private val bookmarkPusher: dev.pntome.app.domain.bookmarks.BookmarkPusher,
     private val watchStatsStore: dev.pntome.app.data.sync.WatchStatsStore,
+    trackDao: TrackDao,
 ) : ViewModel() {
 
     /**
@@ -209,7 +217,9 @@ class SyncViewModel @Inject constructor(
                 .collect { stats ->
                     val currentPairingId = pairingStore.get()?.pairingId
                     if (currentPairingId != null && stats.pairingId == currentPairingId) {
-                        PNTomeLog.i(syncTag, "STATS received: files=${stats.fileCount} folders=${stats.folderCount} lastSyncAt=${stats.lastSyncAt}")
+                        PNTomeLog.i(syncTag, "STATS received: files=${stats.fileCount} folders=${stats.folderCount} lastSyncAt=${stats.lastSyncAt}" +
+                            " report total=${stats.rptTotal} stored=${stats.rptStored} failed=${stats.rptFailed}" +
+                            " skipped=${stats.rptSkipped} error=${stats.rptError} fails=${stats.rptFails}")
                         val ui = WatchStats.from(stats)
                         watchStats.value = ui
                         watchStatsStore.save(currentPairingId, ui)
@@ -225,14 +235,25 @@ class SyncViewModel @Inject constructor(
     private val bookmarkRows: Flow<List<BookmarkRow>> =
         combine(bookmarkDao.observeAll(), folderRepository.observeFolders(), BookmarkRows::from)
 
+    /** The watch's last-sync report with failed tracks resolved to the phone's file names. */
+    private val lastTransfer: Flow<LastTransferUi?> =
+        combine(
+            watchStats,
+            trackDao.observeAll().map { tracks ->
+                tracks.associate { it.id to it.fileName.ifBlank { it.title } }
+            },
+        ) { stats, names -> LastTransferUi.from(stats?.report, names) }
+
     val uiState: StateFlow<SyncUiState> =
         combine(
             orchestrator.state,
             pairingStore.pairing,
             folderRepository.observeFolders(),
             summaryStore.summary,
-            combine(watchStats, bookmarkRows) { stats, rows -> stats to rows },
-        ) { syncState, pairing, folders, summary, (stats, rows) ->
+            combine(watchStats, bookmarkRows, lastTransfer) { stats, rows, transfer ->
+                Triple(stats, rows, transfer)
+            },
+        ) { syncState, pairing, folders, summary, (stats, rows, transfer) ->
             SyncUiState.from(
                 syncState = syncState,
                 isPaired = pairing != null,
@@ -240,6 +261,7 @@ class SyncViewModel @Inject constructor(
                 lastSummary = summary,
                 watchStats = stats,
                 bookmarks = rows,
+                lastTransfer = transfer,
             )
         }.stateIn(
             scope = viewModelScope,

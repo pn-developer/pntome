@@ -365,6 +365,61 @@ class SyncOrchestratorTest {
         assertNull(sessionHolder.current)
     }
 
+    // --- Waiting for the watch's final status ---------------------------------------------------
+
+    @Test
+    fun `server sending every file does not end the sync, the watch's final status does`() =
+        runBlocking {
+            pairingStore.save(pairing)
+            seedTracks(track("a"), track("b"))
+            val run = startSyncAsync()
+            awaitSent()
+            transferMonitor.reportTrackOffset("a", 1_000L)
+            transferMonitor.reportTrackOffset("b", 1_000L)
+            // Give the orchestrator time to see the all-sent progress.
+            delay(300)
+            assertFalse("sync must still be running", run.isCompleted)
+            assertTrue("server must stay up for the watch", httpServer.isRunning)
+            // The watch processed both but stored only one.
+            channel.emitIncoming(
+                terminalStatus(done = 2, total = 2, bytes = 0L).copy(stored = 1, failed = 1, skipped = 0)
+            )
+            val completed = awaitTerminal(run) as SyncState.Completed
+            assertEquals(1, completed.summary.syncedCount)
+            assertEquals(1, completed.summary.skippedCount)
+            assertFalse(httpServer.isRunning)
+        }
+
+    @Test
+    fun `no final status after the server sent everything ends in Error after the timeout`() =
+        runBlocking {
+            orchestrator.finalStatusTimeoutMs = 300L
+            orchestrator.timeoutTickMs = 50L
+            pairingStore.save(pairing)
+            seedTracks(track("a"))
+            val run = startSyncAsync()
+            awaitSent()
+            transferMonitor.reportTrackOffset("a", 1_000L)
+            val terminal = awaitTerminal(run)
+            assertTrue("expected Error, got $terminal", terminal is SyncState.Error)
+            assertTrue((terminal as SyncState.Error).message.contains("did not confirm"))
+            assertFalse(httpServer.isRunning)
+        }
+
+    @Test
+    fun `no activity at all ends in Error after the idle timeout`() = runBlocking {
+        orchestrator.idleTimeoutMs = 300L
+        orchestrator.timeoutTickMs = 50L
+        pairingStore.save(pairing)
+        seedTracks(track("a"))
+        val run = startSyncAsync()
+        awaitSent()
+        val terminal = awaitTerminal(run)
+        assertTrue("expected Error, got $terminal", terminal is SyncState.Error)
+        assertTrue((terminal as SyncState.Error).message.contains("stopped responding"))
+        assertFalse(httpServer.isRunning)
+    }
+
     // --- Send failure ---------------------------------------------------------------------------
 
     @Test
