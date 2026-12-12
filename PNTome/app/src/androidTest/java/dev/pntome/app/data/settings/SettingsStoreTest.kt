@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,10 +41,10 @@ class SettingsStoreTest {
     }
 
     @Test
-    fun defaultsAreMp3OnlyOnPort8080() = runTest {
+    fun defaultsAreMp3AndAacOnPort8080() = runTest {
         val settings = store.get()
 
-        assertFalse(settings.allowM4aAac)
+        assertTrue(settings.allowM4aAac)
         assertFalse(settings.allowWav)
         assertFalse(settings.allowFlac)
         assertEquals(AppSettings.DEFAULT_SERVER_PORT, settings.serverPort)
@@ -74,7 +75,14 @@ class SettingsStoreTest {
         assertEquals(true, result.allowFlac)
         assertEquals(8181, result.serverPort)
         // Untouched flags keep their defaults.
-        assertFalse(result.allowM4aAac)
+        assertTrue(result.allowM4aAac)
         assertFalse(result.allowWav)
+    }
+
+    @Test
+    fun explicitlyDisabledAacStaysDisabled() = runTest {
+        store.update { it.copy(allowM4aAac = false) }
+
+        assertFalse(store.get().allowM4aAac)
     }
 }

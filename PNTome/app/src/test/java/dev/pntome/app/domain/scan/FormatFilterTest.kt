@@ -17,7 +17,7 @@ import org.junit.Test
  */
 class FormatFilterTest {
 
-    private val defaults = AppSettings() // mp3-only
+    private val defaults = AppSettings(allowM4aAac = false) // mp3-only (all optional formats off)
     private val allOptional = AppSettings(allowM4aAac = true, allowWav = true, allowFlac = true)
 
     // --- mp3 is always eligible, regardless of flags ---------------------------------------
@@ -69,7 +69,7 @@ class FormatFilterTest {
 
     @Test
     fun `enabling one optional format does not enable the others`() {
-        val onlyWav = AppSettings(allowWav = true)
+        val onlyWav = AppSettings(allowM4aAac = false, allowWav = true)
         assertTrue(FormatFilter.isEligible("track.wav", "audio/wav", onlyWav))
         assertFalse(FormatFilter.isEligible("track.flac", "audio/flac", onlyWav))
         assertFalse(FormatFilter.isEligible("track.m4a", "audio/mp4", onlyWav))
@@ -185,6 +185,15 @@ class FormatFilterTest {
     fun `flag overload defaults to mp3-only`() {
         assertTrue(FormatFilter.isEligible("song.mp3", "audio/mpeg"))
         assertFalse(FormatFilter.isEligible("song.flac", "audio/flac"))
+    }
+
+    @Test
+    fun `default AppSettings include aac and m4a but not wav or flac`() {
+        val appDefaults = AppSettings()
+        assertTrue(FormatFilter.isEligible("track.aac", "audio/aac", appDefaults))
+        assertTrue(FormatFilter.isEligible("track.m4a", "audio/mp4", appDefaults))
+        assertFalse(FormatFilter.isEligible("track.wav", "audio/wav", appDefaults))
+        assertFalse(FormatFilter.isEligible("track.flac", "audio/flac", appDefaults))
     }
 
     @Test

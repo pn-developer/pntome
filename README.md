@@ -124,6 +124,80 @@ cd PNTome
 ./gradlew lintDebug                  # Android lint
 ```
 
+## Debug
+
+### Watch log file
+
+The watch app prints every diagnostic line with `System.println`. On a real watch that output is
+written to `GARMIN/APPS/LOGS/<PRGNAME>.txt`, but only if the file already exists. Connect IQ does
+not create it, so create it by hand:
+
+1. Connect the watch over USB (on KDE it mounts over MTP).
+2. `<PRGNAME>` is the name of the `.prg` you copied into `GARMIN/APPS/`, without the extension, in
+   uppercase. The watch installs the `.prg` and then deletes it, so it is no longer listed there.
+3. Create an empty file `GARMIN/APPS/LOGS/<PRGNAME>.txt`. Create the `LOGS` folder if it is
+   missing.
+4. Eject the watch, run the sync, reconnect, and read the file.
+
+`build.sh` names the program `PNTomeGo-<device>.prg`, so the log file names are:
+
+| Device | Device id | `.prg` in `GARMIN/APPS/` | Log file in `GARMIN/APPS/LOGS/` |
+|---|---|---|---|
+| fēnix 6S Pro (default) | `fenix6spro` | `PNTomeGo-fenix6spro.prg` | `PNTOMEGO-FENIX6SPRO.txt` |
+| fēnix 6 Pro | `fenix6pro` | `PNTomeGo-fenix6pro.prg` | `PNTOMEGO-FENIX6PRO.txt` |
+| fēnix 6X Pro | `fenix6xpro` | `PNTomeGo-fenix6xpro.prg` | `PNTOMEGO-FENIX6XPRO.txt` |
+| fēnix 8 43 mm | `fenix843mm` | `PNTomeGo-fenix843mm.prg` | `PNTOMEGO-FENIX843MM.txt` |
+| fēnix 8 47 mm | `fenix847mm` | `PNTomeGo-fenix847mm.prg` | `PNTOMEGO-FENIX847MM.txt` |
+| fēnix 8 Pro 47 mm | `fenix8pro47mm` | `PNTomeGo-fenix8pro47mm.prg` | `PNTOMEGO-FENIX8PRO47MM.txt` |
+| fēnix 8 Solar 47 mm | `fenix8solar47mm` | `PNTomeGo-fenix8solar47mm.prg` | `PNTOMEGO-FENIX8SOLAR47MM.txt` |
+| fēnix 8 Solar 51 mm | `fenix8solar51mm` | `PNTomeGo-fenix8solar51mm.prg` | `PNTOMEGO-FENIX8SOLAR51MM.txt` |
+
+The suffix must be lowercase `.txt`: over MTP the watch rejects a file created with an uppercase
+`.TXT` suffix.
+
+If you renamed the `.prg` when copying it, the log file must match the new name.
+
+### One-step build and deploy (MTP)
+
+`PNTomeGo/deploy_local.sh` builds a debug `.prg` and sideloads it to your own watches when they are
+connected over USB and mounted by KDE (MTP). List your watches in `PNTomeGo/.env` (git-ignored),
+one `<device id>=<MTP device name>` entry per watch, separated by `;`:
+
+```bash
+LOCAL_FENIX_MODELS="fenix6spro=fenix 6S Pro;fenix8solar51mm=fenix 8 - 51mm"
+```
+
+The MTP name is what `kioclient5 ls mtp:/` prints for the watch. For each mounted watch in the
+list, the script asks `[y/n]`, then builds for that device id, creates
+`GARMIN/APPS/LOGS/PNTOMEGO-<DEVICE>.txt` if it is missing, and copies the `.prg` into
+`GARMIN/APPS/`. The watch installs the app and removes the `.prg` itself. With no watch mounted,
+it exits without doing anything.
+
+```bash
+cd PNTomeGo
+./deploy_local.sh          # ask, build and deploy for each mounted watch
+./deploy_local.sh -y       # same, without asking
+./deploy_local.sh --log    # print the log file of each mounted watch (no build)
+```
+
+### Debug build and phone-side log
+
+Release builds (`./build.sh`) only print to the file above. A debug build adds more:
+
+```bash
+cd PNTomeGo
+./build.sh --debug fenix8solar51mm
+```
+
+- Log lines are also kept in a 40-line ring buffer in app storage.
+- Pressing **Refresh stats** in the phone app forwards the lines to the phone. Read them with
+  `adb logcat -s PNTome.Watch`.
+- Media-cache snapshots (size and cached audio ids) are logged after each sync. They show whether
+  the audio persisted on the watch.
+- The watch footer shows `dbg` after the version.
+
+See [PNTomeGo/INSTALL.md](PNTomeGo/INSTALL.md) for build details.
+
 ## Prerequisites to actually pair & sync
 
 The automated build and unit tests run with no extra hardware. Running a real

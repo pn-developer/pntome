@@ -9,8 +9,9 @@ import java.io.OutputStream
 /**
  * Proto DataStore [Serializer] for [AppSettingsProto] (design §5.5, §5.7).
  *
- * The default value seeds mp3-only scanning (all optional-format flags false) and the
- * default server port 8080, so a fresh install restores sane settings on launch (Req 8.2).
+ * The default value leaves allow_m4a_aac unset (read as enabled by SettingsStore), WAV/FLAC
+ * off, and the default server port 8080, so a fresh install restores sane settings on launch
+ * (Req 8.2).
  */
 object AppSettingsSerializer : Serializer<AppSettingsProto> {
 

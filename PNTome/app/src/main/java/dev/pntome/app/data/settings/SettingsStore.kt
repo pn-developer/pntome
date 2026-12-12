@@ -54,7 +54,8 @@ class SettingsStore @Inject constructor(
 
 private fun AppSettingsProto.toDomain(): AppSettings =
     AppSettings(
-        allowM4aAac = allowM4AAac,
+        // No UI toggle exists, so an unset flag means the default (enabled).
+        allowM4aAac = if (hasAllowM4AAac()) allowM4AAac else AppSettings.DEFAULT_ALLOW_M4A_AAC,
         allowWav = allowWav,
         allowFlac = allowFlac,
         // A stored 0 (e.g. legacy value) falls back to the default port.
