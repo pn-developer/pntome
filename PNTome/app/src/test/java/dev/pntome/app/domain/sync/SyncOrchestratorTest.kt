@@ -391,6 +391,26 @@ class SyncOrchestratorTest {
         }
 
     @Test
+    fun `a manifest send that never calls back does not block progress or completion`() =
+        runBlocking {
+            channel.hangOnSend = true
+            pairingStore.save(pairing)
+            seedTracks(track("a"), track("b"))
+            val run = startSyncAsync()
+            awaitSent()
+            channel.emitIncoming(
+                SyncStatus(pairingId = pairing.pairingId, state = "syncing", done = 1, total = 2, bytesDone = 0L)
+            )
+            awaitUntil("Running with watch progress") {
+                (orchestrator.state.value as? SyncState.Running)?.tracksDone == 1
+            }
+            channel.emitIncoming(terminalStatus(done = 2, total = 2, bytes = 0L))
+            val terminal = awaitTerminal(run)
+            assertTrue("expected Completed, got $terminal", terminal is SyncState.Completed)
+            assertFalse(httpServer.isRunning)
+        }
+
+    @Test
     fun `no final status after the server sent everything ends in Error after the timeout`() =
         runBlocking {
             orchestrator.finalStatusTimeoutMs = 300L

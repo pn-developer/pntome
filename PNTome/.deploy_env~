@@ -4,7 +4,7 @@
 #DEVICE_NAME="RZCTB137ZRX"
 
 #s25u
-DEVICE_NAME=:R5CYA0JVR0W"
+DEVICE_NAME="R5CYA0JVR0W"
 
 # Build variant to compile and deploy (e.g., debug, release)
 BUILD_VARIANT="release"

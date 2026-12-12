@@ -66,8 +66,12 @@ class FakeControlChannel(
         connectCount++
     }
 
+    /** When true, [send] records the message and then never returns (a lost SDK callback). */
+    var hangOnSend: Boolean = false
+
     override suspend fun send(message: ControlMessage): Result<Unit> {
         sent += message
+        if (hangOnSend) kotlinx.coroutines.awaitCancellation()
         return if (sendResults.isNotEmpty()) sendResults.removeFirst() else defaultSendResult
     }
 

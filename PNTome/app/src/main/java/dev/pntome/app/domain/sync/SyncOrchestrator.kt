@@ -21,6 +21,9 @@ import dev.pntome.app.net.server.SyncSessionHolder
 import dev.pntome.app.net.server.WifiGuard
 import dev.pntome.app.net.server.WifiStatus
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import dev.pntome.app.net.server.TransferProgress
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -261,32 +264,37 @@ class SyncOrchestrator @Inject constructor(
 
             // Req 6.1: tell the watch where to fetch and what to fetch. The ControlChannel impl
             // (ConnectIqManager) applies the retry/backoff (Req 10.2).
-            val sendResult = controlChannel.send(
-                SyncManifest(
-                    pairingId = pairing.pairingId,
-                    serverUrl = serverUrl,
-                    tracks = manifest.tracks
-                )
-            )
-            if (sendResult.isFailure) {
-                logger.w(tag, "SYNC_MANIFEST send failed: ${sendResult.exceptionOrNull()?.javaClass?.simpleName}")
-                return transition(
-                    SyncState.Error(
-                        sendResult.exceptionOrNull()?.message
-                            ?: "Could not reach the watch. Check the connection and try again."
+            //
+            // The send runs CONCURRENTLY with progress collection: the Connect IQ SDK sometimes
+            // never calls back for a message the watch did receive (observed: no "send ok", yet
+            // the watch started downloading), which used to leave the phone on "Preparing" for
+            // the whole sync. A send failure still ends the sync, unless the watch has already
+            // shown it got the manifest (a status or file bytes).
+            val terminal = coroutineScope {
+                val manifestSend = async {
+                    controlChannel.send(
+                        SyncManifest(
+                            pairingId = pairing.pairingId,
+                            serverUrl = serverUrl,
+                            tracks = manifest.tracks
+                        )
                     )
-                )
+                }
+                try {
+                    // Req 6.2 / 6.3: collect SYNC_STATUS updates until a terminal one, projecting
+                    // progress onto `state`. collectStatuses returns the terminal SyncState.
+                    collectStatuses(
+                        pairing,
+                        totalTracks = manifest.tracks.size,
+                        serverUrl = serverUrl,
+                        networkKind = networkKind,
+                        manifestSend = manifestSend
+                    )
+                } finally {
+                    // A send still waiting for a callback must not keep the sync alive.
+                    manifestSend.cancel()
+                }
             }
-            logger.i(tag, "SYNC_MANIFEST sent; awaiting SYNC_STATUS updates")
-
-            // Req 6.2 / 6.3: collect SYNC_STATUS updates until a terminal one, projecting
-            // progress onto `state`. collectStatuses returns the terminal SyncState.
-            val terminal = collectStatuses(
-                pairing,
-                totalTracks = manifest.tracks.size,
-                serverUrl = serverUrl,
-                networkKind = networkKind
-            )
             logger.i(tag, "sync terminal: ${terminal::class.simpleName}")
             val result = transition(terminal)
             // PL-5.2: after a successful sync, push newer phone bookmarks (never throws).
@@ -355,9 +363,12 @@ class SyncOrchestrator @Inject constructor(
         pairing: PairingRecord,
         totalTracks: Int,
         serverUrl: String,
-        networkKind: LanKind? = null
+        networkKind: LanKind? = null,
+        manifestSend: Deferred<Result<Unit>>? = null
     ): SyncState {
         var terminal: SyncState? = null
+        // True once the watch has shown it received the manifest (a SYNC_STATUS or file bytes).
+        var watchActive = false
         // Last values seen from each source, so a progress emission from one doesn't erase the
         // richer picture from the other.
         var watchDone = 0
@@ -384,8 +395,28 @@ class SyncOrchestrator @Inject constructor(
             }
         }
 
-        merge(watchEvents, serverEvents, ticks).collectUntil({ terminal != null }) { event ->
+        val sendEvents = flow<ProgressEvent> {
+            if (manifestSend != null) emit(ProgressEvent.ManifestSent(manifestSend.await()))
+        }
+
+        merge(watchEvents, serverEvents, ticks, sendEvents).collectUntil({ terminal != null }) { event ->
             when (event) {
+                is ProgressEvent.ManifestSent -> {
+                    val result = event.result
+                    if (result.isSuccess) {
+                        logger.i(tag, "SYNC_MANIFEST sent; awaiting SYNC_STATUS updates")
+                    } else if (watchActive) {
+                        logger.w(tag, "SYNC_MANIFEST send reported failure, but the watch is already syncing; continuing")
+                    } else {
+                        logger.w(tag, "SYNC_MANIFEST send failed: ${result.exceptionOrNull()?.javaClass?.simpleName}")
+                        terminal = SyncState.Error(
+                            result.exceptionOrNull()?.message
+                                ?: "Could not reach the watch. Check the connection and try again."
+                        )
+                    }
+                    return@collectUntil
+                }
+
                 is ProgressEvent.Tick -> {
                     val now = System.currentTimeMillis()
                     val doneAt = serverDoneAtMs
@@ -407,6 +438,7 @@ class SyncOrchestrator @Inject constructor(
 
                 is ProgressEvent.Watch -> {
                     lastActivityMs = System.currentTimeMillis()
+                    watchActive = true
                     val status = event.status
                     if (status.pairingId != pairing.pairingId) {
                         logger.w(tag, "SYNC_STATUS ignored: pairingId mismatch (got=${status.pairingId})")
@@ -433,6 +465,7 @@ class SyncOrchestrator @Inject constructor(
 
                 is ProgressEvent.Server -> {
                     lastActivityMs = System.currentTimeMillis()
+                    if (event.progress.bytesServed > 0) watchActive = true
                     serverProgress = event.progress
                     val p0 = event.progress
                     // Throttle: the monitor emits on every ~4 KB chunk. Projecting each one meant a
@@ -546,6 +579,8 @@ private sealed interface ProgressEvent {
     data class Server(val progress: TransferProgress) : ProgressEvent
     /** Periodic timeout check. */
     data object Tick : ProgressEvent
+    /** The SYNC_MANIFEST send finished (it may never, see [SyncOrchestrator.startSync]). */
+    data class ManifestSent(val result: Result<Unit>) : ProgressEvent
 }
 
 /** Sentinel used by [collectUntil] to break out of a `collect` without surfacing an error. */

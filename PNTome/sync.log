@@ -1,0 +1,277 @@
+--------- beginning of main
+12-09 21:44:45.325 I/PNTome.Sync(29464): onCancelClicked: cancelling sync
+12-09 21:44:45.328 I/PNTome.Sync(29464): cancelSync: tearing down data channel -> Cancelled
+12-09 21:44:45.567 I/PNTome.Sync(29464): sync cancelled; propagating cancellation
+12-09 21:44:45.567 I/PNTome.Sync(29464): sync teardown: stopping server + clearing session
+12-09 21:44:48.253 I/PNTome.Sync(29464): onSyncClicked: starting sync foreground service
+12-09 21:44:48.278 I/PNTome.Sync(29464): startSync: state=Preparing
+12-09 21:44:48.296 I/PNTome.Sync(29464): startSync: pairing ok (pairingId=2b4e3fb5-3fac-4537-8086-d6e56707a9c2)
+12-09 21:44:48.330 I/PNTome.Sync(29464): rescan 'Edgar_Allan_Poe_Zlaty_chrobak': 1 track(s) (+0 -0, skipped 0)
+12-09 21:44:48.375 I/PNTome.Sync(29464): rescan 'Samsung': 2 track(s) (+0 -0, skipped 0)
+12-09 21:44:48.376 I/PNTome.Sync(29464): manifest built: 3 track(s) from 3 cached, 0 audiobook folder(s)
+12-09 21:44:48.382 I/PNTome.Sync(29464): HTTP server started at http://192.168.2.133:8080 (WIFI)
+12-09 21:44:48.382 I/PNTome.Sync(29464): startSync: serving on WIFI 192.168.2.133
+12-09 21:44:48.382 I/PNTome.Sync(29464): sync session installed; sending SYNC_MANIFEST (serverUrl=http://192.168.2.133:8080, tracks=3)
+12-09 21:44:48.382 I/PNTome.CIQ(29464): send: type=SyncManifest
+12-09 21:48:48.038 I/PNTome.Sync(29464): onCancelClicked: cancelling sync
+12-09 21:48:48.042 I/PNTome.Sync(29464): cancelSync: tearing down data channel -> Cancelled
+12-09 21:48:48.177 I/PNTome.Sync(29464): sync cancelled; propagating cancellation
+12-09 21:48:48.177 I/PNTome.Sync(29464): sync teardown: stopping server + clearing session
+12-09 21:48:49.218 I/PNTome.Sync(29464): onSyncClicked: starting sync foreground service
+12-09 21:48:49.244 I/PNTome.Sync(29464): startSync: state=Preparing
+12-09 21:48:49.262 I/PNTome.Sync(29464): startSync: pairing ok (pairingId=2b4e3fb5-3fac-4537-8086-d6e56707a9c2)
+12-09 21:48:49.301 I/PNTome.Sync(29464): rescan 'Edgar_Allan_Poe_Zlaty_chrobak': 1 track(s) (+0 -0, skipped 0)
+12-09 21:48:49.366 I/PNTome.Sync(29464): rescan 'Samsung': 2 track(s) (+0 -0, skipped 0)
+12-09 21:48:49.369 I/PNTome.Sync(29464): manifest built: 3 track(s) from 3 cached, 0 audiobook folder(s)
+12-09 21:48:49.377 I/PNTome.Sync(29464): HTTP server started at http://192.168.2.133:8080 (WIFI)
+12-09 21:48:49.377 I/PNTome.Sync(29464): startSync: serving on WIFI 192.168.2.133
+12-09 21:48:49.377 I/PNTome.Sync(29464): sync session installed; sending SYNC_MANIFEST (serverUrl=http://192.168.2.133:8080, tracks=3)
+12-09 21:48:49.378 I/PNTome.CIQ(29464): send: type=SyncManifest
+12-09 21:49:15.977 I/PNTome.CIQ(29464): deviceEvent: device= id=3613465187 status=NOT_CONNECTED
+12-09 21:50:03.160 I/PNTome.Sync(29464): onCancelClicked: cancelling sync
+12-09 21:50:03.164 I/PNTome.Sync(29464): cancelSync: tearing down data channel -> Cancelled
+12-09 21:50:03.298 I/PNTome.Sync(29464): sync cancelled; propagating cancellation
+12-09 21:50:03.298 I/PNTome.Sync(29464): sync teardown: stopping server + clearing session
+12-09 21:50:12.745 I/PNTome.CIQ(29464): deviceEvent: device= id=3613465187 status=CONNECTED
+12-09 21:50:15.214 I/PNTome.CIQ(29464): connect(): SDK already initialized; re-resolving device (refresh)
+12-09 21:50:15.216 D/PNTome.CIQ(29464): enumerate: connectedDevices=1 [fenix 8 - 51mm=UNKNOWN] | knownDevices=1 [fenix 8 - 51mm, Solar=UNKNOWN]
+12-09 21:50:15.217 D/PNTome.CIQ(29464): candidate=fenix 8 - 51mm liveStatus=CONNECTED (field=UNKNOWN)
+12-09 21:50:15.217 I/PNTome.CIQ(29464): resolved device: name=fenix 8 - 51mm id=3613465187 status=UNKNOWN
+12-09 21:50:15.285 I/PNTome.CIQ(29464): PNTomeGo app found on watch (appId=0236dc0a39fd45f09a109f48fc8c7be2)
+12-09 21:50:15.285 I/PNTome.CIQ(29464): control channel CONNECTED (device + PNTomeGo app ready)
+12-09 21:50:16.555 I/PNTome.CIQ(29464): connect(): SDK already initialized; re-resolving device (refresh)
+12-09 21:50:16.557 D/PNTome.CIQ(29464): enumerate: connectedDevices=1 [fenix 8 - 51mm=UNKNOWN] | knownDevices=1 [fenix 8 - 51mm, Solar=UNKNOWN]
+12-09 21:50:16.557 D/PNTome.CIQ(29464): candidate=fenix 8 - 51mm liveStatus=CONNECTED (field=UNKNOWN)
+12-09 21:50:16.557 I/PNTome.CIQ(29464): resolved device: name=fenix 8 - 51mm id=3613465187 status=UNKNOWN
+12-09 21:50:16.630 I/PNTome.CIQ(29464): PNTomeGo app found on watch (appId=0236dc0a39fd45f09a109f48fc8c7be2)
+12-09 21:50:16.631 I/PNTome.CIQ(29464): control channel CONNECTED (device + PNTomeGo app ready)
+12-09 21:50:17.607 I/PNTome.CIQ(29464): connect(): SDK already initialized; re-resolving device (refresh)
+12-09 21:50:17.610 D/PNTome.CIQ(29464): enumerate: connectedDevices=1 [fenix 8 - 51mm=UNKNOWN] | knownDevices=1 [fenix 8 - 51mm, Solar=UNKNOWN]
+12-09 21:50:17.611 D/PNTome.CIQ(29464): candidate=fenix 8 - 51mm liveStatus=CONNECTED (field=UNKNOWN)
+12-09 21:50:17.611 I/PNTome.CIQ(29464): resolved device: name=fenix 8 - 51mm id=3613465187 status=UNKNOWN
+12-09 21:50:17.684 I/PNTome.CIQ(29464): PNTomeGo app found on watch (appId=0236dc0a39fd45f09a109f48fc8c7be2)
+12-09 21:50:17.684 I/PNTome.CIQ(29464): control channel CONNECTED (device + PNTomeGo app ready)
+12-09 21:50:18.540 I/PNTome.CIQ(29464): connect(): SDK already initialized; re-resolving device (refresh)
+12-09 21:50:18.543 D/PNTome.CIQ(29464): enumerate: connectedDevices=1 [fenix 8 - 51mm=UNKNOWN] | knownDevices=1 [fenix 8 - 51mm, Solar=UNKNOWN]
+12-09 21:50:18.544 D/PNTome.CIQ(29464): candidate=fenix 8 - 51mm liveStatus=CONNECTED (field=UNKNOWN)
+12-09 21:50:18.544 I/PNTome.CIQ(29464): resolved device: name=fenix 8 - 51mm id=3613465187 status=UNKNOWN
+12-09 21:50:18.613 I/PNTome.CIQ(29464): PNTomeGo app found on watch (appId=0236dc0a39fd45f09a109f48fc8c7be2)
+12-09 21:50:18.614 I/PNTome.CIQ(29464): control channel CONNECTED (device + PNTomeGo app ready)
+12-09 21:50:21.204 I/PNTome.Sync(29464): onSyncClicked: starting sync foreground service
+12-09 21:50:21.213 I/PNTome.Sync(29464): startSync: state=Preparing
+12-09 21:50:21.221 I/PNTome.Sync(29464): startSync: pairing ok (pairingId=2b4e3fb5-3fac-4537-8086-d6e56707a9c2)
+12-09 21:50:21.242 I/PNTome.Sync(29464): rescan 'Edgar_Allan_Poe_Zlaty_chrobak': 1 track(s) (+0 -0, skipped 0)
+12-09 21:50:21.282 I/PNTome.Sync(29464): rescan 'Samsung': 2 track(s) (+0 -0, skipped 0)
+12-09 21:50:21.283 I/PNTome.Sync(29464): manifest built: 3 track(s) from 3 cached, 0 audiobook folder(s)
+12-09 21:50:21.287 I/PNTome.Sync(29464): HTTP server started at http://192.168.2.104:8080 (WIFI)
+12-09 21:50:21.287 I/PNTome.Sync(29464): startSync: serving on WIFI 192.168.2.104
+12-09 21:50:21.287 I/PNTome.Sync(29464): sync session installed; sending SYNC_MANIFEST (serverUrl=http://192.168.2.104:8080, tracks=3)
+12-09 21:50:21.287 I/PNTome.CIQ(29464): send: type=SyncManifest
+12-09 21:50:30.543 I/PNTome.HTTP(29464): --> GET /media/fd85d4f04bef321607e4632511839f675e358cc7 secret=present
+12-09 21:50:30.553 I/PNTome.HTTP(29464): /media/fd85d4f04bef321607e4632511839f675e358cc7 streaming 21901912 bytes (audio/mpeg)
+12-09 21:50:42.120 I/PNTome.HTTP(29464): <-- GET /media/fd85d4f04bef321607e4632511839f675e358cc7 -> 200
+12-09 21:50:46.273 I/PNTome.HTTP(29464): --> GET /media/fd85d4f04bef321607e4632511839f675e358cc7 secret=present
+12-09 21:50:46.296 I/PNTome.HTTP(29464): /media/fd85d4f04bef321607e4632511839f675e358cc7 streaming 21901912 bytes (audio/mpeg)
+12-09 21:50:56.694 I/PNTome.HTTP(29464): <-- GET /media/fd85d4f04bef321607e4632511839f675e358cc7 -> 200
+12-09 21:51:01.225 I/PNTome.HTTP(29464): --> GET /media/fd85d4f04bef321607e4632511839f675e358cc7 secret=present
+12-09 21:51:01.246 I/PNTome.HTTP(29464): /media/fd85d4f04bef321607e4632511839f675e358cc7 streaming 21901912 bytes (audio/mpeg)
+12-09 21:51:11.954 I/PNTome.HTTP(29464): <-- GET /media/fd85d4f04bef321607e4632511839f675e358cc7 -> 200
+12-09 21:51:17.840 I/PNTome.HTTP(29464): --> GET /media/d77628ec549874a5c39aeddcac1e5e64271d0c1e secret=present
+12-09 21:51:17.857 I/PNTome.HTTP(29464): /media/d77628ec549874a5c39aeddcac1e5e64271d0c1e streaming 78282527 bytes (audio/mpeg)
+12-09 21:52:04.050 I/PNTome.HTTP(29464): <-- GET /media/d77628ec549874a5c39aeddcac1e5e64271d0c1e -> 200
+12-09 21:52:07.578 I/PNTome.HTTP(29464): --> GET /media/d77628ec549874a5c39aeddcac1e5e64271d0c1e secret=present
+12-09 21:52:07.596 I/PNTome.HTTP(29464): /media/d77628ec549874a5c39aeddcac1e5e64271d0c1e streaming 78282527 bytes (audio/mpeg)
+12-09 21:52:50.658 I/PNTome.HTTP(29464): <-- GET /media/d77628ec549874a5c39aeddcac1e5e64271d0c1e -> 200
+12-09 21:52:55.604 I/PNTome.HTTP(29464): --> GET /media/d77628ec549874a5c39aeddcac1e5e64271d0c1e secret=present
+12-09 21:52:55.624 I/PNTome.HTTP(29464): /media/d77628ec549874a5c39aeddcac1e5e64271d0c1e streaming 78282527 bytes (audio/mpeg)
+12-09 21:53:37.295 I/PNTome.HTTP(29464): <-- GET /media/d77628ec549874a5c39aeddcac1e5e64271d0c1e -> 200
+12-09 21:57:39.555 I/PNTome.Sync(29464): onCancelClicked: cancelling sync
+12-09 21:57:39.566 I/PNTome.Sync(29464): cancelSync: tearing down data channel -> Cancelled
+12-09 21:57:39.710 I/PNTome.Sync(29464): sync cancelled; propagating cancellation
+12-09 21:57:39.710 I/PNTome.Sync(29464): sync teardown: stopping server + clearing session
+12-09 21:57:40.464 I/PNTome.Sync(29464): refreshStats: sending PING to request STATS (pairingId=2b4e3fb5-3fac-4537-8086-d6e56707a9c2)
+12-09 21:57:40.464 I/PNTome.CIQ(29464): send: type=Ping
+12-09 21:57:40.965 I/PNTome.Sync(29464): refreshStats: sending PING to request STATS (pairingId=2b4e3fb5-3fac-4537-8086-d6e56707a9c2)
+12-09 21:57:40.965 I/PNTome.CIQ(29464): send: type=Ping
+12-09 21:57:41.802 I/PNTome.Sync(29464): refreshStats: sending PING to request STATS (pairingId=2b4e3fb5-3fac-4537-8086-d6e56707a9c2)
+12-09 21:57:41.803 I/PNTome.CIQ(29464): send: type=Ping
+12-09 21:58:43.648 I/PNTome.CIQ( 7766): connect(): initializing Connect IQ SDK (transport=WIRELESS, via Garmin Connect)
+12-09 21:58:43.668 I/PNTome.CIQ( 7766): onSdkReady: SDK bound to Garmin Connect; resolving device
+12-09 21:58:43.669 D/PNTome.CIQ( 7766): enumerate: connectedDevices=1 [fenix 8 - 51mm=UNKNOWN] | knownDevices=1 [fenix 8 - 51mm, Solar=UNKNOWN]
+12-09 21:58:43.670 I/PNTome.CIQ( 7766): deviceEvent: device=fenix 8 - 51mm id=3613465187 status=CONNECTED
+12-09 21:58:43.670 D/PNTome.CIQ( 7766): candidate=fenix 8 - 51mm liveStatus=CONNECTED (field=UNKNOWN)
+12-09 21:58:43.670 I/PNTome.CIQ( 7766): resolved device: name=fenix 8 - 51mm id=3613465187 status=UNKNOWN
+12-09 21:58:43.773 I/PNTome.CIQ( 7766): PNTomeGo app found on watch (appId=0236dc0a39fd45f09a109f48fc8c7be2)
+12-09 21:58:43.773 I/PNTome.CIQ( 7766): control channel CONNECTED (device + PNTomeGo app ready)
+12-09 21:58:45.911 I/PNTome.Sync( 7766): onSyncClicked: starting sync foreground service
+12-09 21:58:45.952 I/PNTome.Sync( 7766): startSync: state=Preparing
+12-09 21:58:45.969 I/PNTome.Sync( 7766): startSync: pairing ok (pairingId=2b4e3fb5-3fac-4537-8086-d6e56707a9c2)
+12-09 21:58:45.997 I/PNTome.Sync( 7766): rescan 'Edgar_Allan_Poe_Zlaty_chrobak': 1 track(s) (+0 -0, skipped 0)
+12-09 21:58:46.038 I/PNTome.Sync( 7766): rescan 'Samsung': 2 track(s) (+0 -0, skipped 0)
+12-09 21:58:46.042 I/PNTome.Sync( 7766): manifest built: 3 track(s) from 3 cached, 0 audiobook folder(s)
+12-09 21:58:46.091 I/PNTome.Sync( 7766): HTTP server started at http://192.168.2.104:8080 (WIFI)
+12-09 21:58:46.091 I/PNTome.Sync( 7766): startSync: serving on WIFI 192.168.2.104
+12-09 21:58:46.091 I/PNTome.Sync( 7766): sync session installed; sending SYNC_MANIFEST (serverUrl=http://192.168.2.104:8080, tracks=3)
+12-09 21:58:46.092 I/PNTome.CIQ( 7766): send: type=SyncManifest
+12-09 21:58:46.102 I/PNTome.Sync( 7766): server transfer: complete=0/3 bytes=0
+12-09 21:59:56.888 I/PNTome.CIQ( 7766): deviceEvent: device= id=3613465187 status=NOT_CONNECTED
+12-09 22:00:00.355 I/PNTome.CIQ( 7766): deviceEvent: device= id=3613465187 status=CONNECTED
+12-09 22:00:01.120 I/PNTome.CIQ( 7766): connect(): SDK already initialized; re-resolving device (refresh)
+12-09 22:00:01.121 D/PNTome.CIQ( 7766): enumerate: connectedDevices=1 [fenix 8 - 51mm=UNKNOWN] | knownDevices=1 [fenix 8 - 51mm, Solar=UNKNOWN]
+12-09 22:00:01.122 D/PNTome.CIQ( 7766): candidate=fenix 8 - 51mm liveStatus=CONNECTED (field=UNKNOWN)
+12-09 22:00:01.122 I/PNTome.CIQ( 7766): resolved device: name=fenix 8 - 51mm id=3613465187 status=UNKNOWN
+12-09 22:00:01.189 I/PNTome.CIQ( 7766): PNTomeGo app found on watch (appId=0236dc0a39fd45f09a109f48fc8c7be2)
+12-09 22:00:01.189 I/PNTome.CIQ( 7766): control channel CONNECTED (device + PNTomeGo app ready)
+12-09 22:00:01.732 I/PNTome.CIQ( 7766): connect(): SDK already initialized; re-resolving device (refresh)
+12-09 22:00:01.733 D/PNTome.CIQ( 7766): enumerate: connectedDevices=1 [fenix 8 - 51mm=UNKNOWN] | knownDevices=1 [fenix 8 - 51mm, Solar=UNKNOWN]
+12-09 22:00:01.734 D/PNTome.CIQ( 7766): candidate=fenix 8 - 51mm liveStatus=CONNECTED (field=UNKNOWN)
+12-09 22:00:01.734 I/PNTome.CIQ( 7766): resolved device: name=fenix 8 - 51mm id=3613465187 status=UNKNOWN
+12-09 22:00:01.785 I/PNTome.CIQ( 7766): PNTomeGo app found on watch (appId=0236dc0a39fd45f09a109f48fc8c7be2)
+12-09 22:00:01.785 I/PNTome.CIQ( 7766): control channel CONNECTED (device + PNTomeGo app ready)
+12-09 22:00:03.738 I/PNTome.Sync( 7766): onCancelClicked: cancelling sync
+12-09 22:00:03.748 I/PNTome.Sync( 7766): cancelSync: tearing down data channel -> Cancelled
+12-09 22:00:04.020 I/PNTome.Sync( 7766): sync cancelled; propagating cancellation
+12-09 22:00:04.020 I/PNTome.Sync( 7766): sync teardown: stopping server + clearing session
+12-09 22:00:05.584 I/PNTome.Sync( 7766): onSyncClicked: starting sync foreground service
+12-09 22:00:05.607 I/PNTome.Sync( 7766): startSync: state=Preparing
+12-09 22:00:05.633 I/PNTome.Sync( 7766): startSync: pairing ok (pairingId=2b4e3fb5-3fac-4537-8086-d6e56707a9c2)
+12-09 22:00:05.666 I/PNTome.Sync( 7766): rescan 'Edgar_Allan_Poe_Zlaty_chrobak': 1 track(s) (+0 -0, skipped 0)
+12-09 22:00:05.705 I/PNTome.Sync( 7766): rescan 'Samsung': 2 track(s) (+0 -0, skipped 0)
+12-09 22:00:05.707 I/PNTome.Sync( 7766): manifest built: 3 track(s) from 3 cached, 0 audiobook folder(s)
+12-09 22:00:05.712 I/PNTome.Sync( 7766): HTTP server started at http://192.168.2.104:8080 (WIFI)
+12-09 22:00:05.712 I/PNTome.Sync( 7766): startSync: serving on WIFI 192.168.2.104
+12-09 22:00:05.713 I/PNTome.Sync( 7766): sync session installed; sending SYNC_MANIFEST (serverUrl=http://192.168.2.104:8080, tracks=3)
+12-09 22:00:05.713 I/PNTome.CIQ( 7766): send: type=SyncManifest
+12-09 22:00:05.717 I/PNTome.Sync( 7766): server transfer: complete=0/3 bytes=0
+12-09 22:00:09.102 I/PNTome.HTTP( 7766): --> GET /media/fd85d4f04bef321607e4632511839f675e358cc7 secret=present
+12-09 22:00:09.112 I/PNTome.HTTP( 7766): /media/fd85d4f04bef321607e4632511839f675e358cc7 streaming 21901912 bytes (audio/mpeg)
+12-09 22:00:09.114 I/PNTome.Sync( 7766): server transfer: complete=0/3 bytes=4096 speed=1204B/s
+12-09 22:00:10.236 I/PNTome.Sync( 7766): server transfer: complete=0/3 bytes=4198400 speed=935462B/s
+12-09 22:00:11.369 I/PNTome.Sync( 7766): server transfer: complete=0/3 bytes=5677056 speed=1027578B/s
+12-09 22:00:12.937 I/PNTome.Sync( 7766): server transfer: complete=0/3 bytes=7151616 speed=1005785B/s
+12-09 22:00:14.356 I/PNTome.Sync( 7766): server transfer: complete=0/3 bytes=8630272 speed=1015032B/s
+12-09 22:00:15.716 I/PNTome.Sync( 7766): server transfer: complete=0/3 bytes=10108928 speed=1033085B/s
+12-09 22:00:16.716 I/PNTome.Sync( 7766): server transfer: complete=0/3 bytes=11886592 speed=1216157B/s
+12-09 22:00:17.716 I/PNTome.Sync( 7766): server transfer: complete=0/3 bytes=13193216 speed=1240821B/s
+12-09 22:00:18.716 I/PNTome.Sync( 7766): server transfer: complete=0/3 bytes=14770176 speed=1324855B/s
+12-09 22:00:20.430 I/PNTome.Sync( 7766): server transfer: complete=0/3 bytes=17686528 speed=1419610B/s
+12-09 22:00:22.380 I/PNTome.Sync( 7766): server transfer: complete=0/3 bytes=20709376 speed=1452252B/s
+12-09 22:00:22.438 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21901912 speed=1452252B/s
+12-09 22:00:22.439 I/PNTome.HTTP( 7766): <-- GET /media/fd85d4f04bef321607e4632511839f675e358cc7 -> 200
+12-09 22:00:26.588 I/PNTome.HTTP( 7766): --> GET /media/fd85d4f04bef321607e4632511839f675e358cc7 secret=present
+12-09 22:00:26.601 I/PNTome.HTTP( 7766): /media/fd85d4f04bef321607e4632511839f675e358cc7 streaming 21901912 bytes (audio/mpeg)
+12-09 22:00:26.603 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21901912 speed=1159786B/s
+12-09 22:00:29.358 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21901912 speed=652379B/s
+12-09 22:00:31.325 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21901912 speed=489284B/s
+12-09 22:00:33.183 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21901912 speed=366963B/s
+12-09 22:00:34.529 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21901912 speed=275222B/s
+12-09 22:00:36.543 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21901912 speed=206416B/s
+12-09 22:00:37.684 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21901912 speed=154812B/s
+12-09 22:00:38.684 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21901912 speed=116109B/s
+12-09 22:00:38.691 I/PNTome.HTTP( 7766): <-- GET /media/fd85d4f04bef321607e4632511839f675e358cc7 -> 200
+12-09 22:00:43.469 I/PNTome.HTTP( 7766): --> GET /media/fd85d4f04bef321607e4632511839f675e358cc7 secret=present
+12-09 22:00:43.496 I/PNTome.HTTP( 7766): /media/fd85d4f04bef321607e4632511839f675e358cc7 streaming 21901912 bytes (audio/mpeg)
+12-09 22:00:43.500 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21901912 speed=87081B/s
+12-09 22:00:44.678 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21901912 speed=65310B/s
+12-09 22:00:45.688 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21901912 speed=48982B/s
+12-09 22:00:46.688 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21901912 speed=36736B/s
+12-09 22:00:49.089 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21901912 speed=27552B/s
+12-09 22:00:50.396 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21901912 speed=20664B/s
+12-09 22:00:51.445 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21901912 speed=15498B/s
+12-09 22:00:52.639 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21901912 speed=11623B/s
+12-09 22:00:53.771 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21901912 speed=8717B/s
+12-09 22:00:54.772 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21901912 speed=6537B/s
+12-09 22:00:56.564 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21901912 speed=4902B/s
+12-09 22:00:56.620 I/PNTome.HTTP( 7766): <-- GET /media/fd85d4f04bef321607e4632511839f675e358cc7 -> 200
+12-09 22:00:59.548 I/PNTome.HTTP( 7766): --> GET /media/d77628ec549874a5c39aeddcac1e5e64271d0c1e secret=present
+12-09 22:00:59.577 I/PNTome.HTTP( 7766): /media/d77628ec549874a5c39aeddcac1e5e64271d0c1e streaming 78282527 bytes (audio/mpeg)
+12-09 22:00:59.579 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=21906008 speed=4016B/s
+12-09 22:01:00.758 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=26223192 speed=917669B/s
+12-09 22:01:01.781 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=27701848 speed=1049958B/s
+12-09 22:01:02.916 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=29241944 speed=1126696B/s
+12-09 22:01:04.243 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=30720600 speed=1123593B/s
+12-09 22:01:05.452 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=32133720 speed=1134661B/s
+12-09 22:01:06.616 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=33612376 speed=1168849B/s
+12-09 22:01:07.626 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=35091032 speed=1242640B/s
+12-09 22:01:08.856 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=36565592 speed=1231443B/s
+12-09 22:01:10.047 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=38044248 speed=1233963B/s
+12-09 22:01:11.975 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=41063000 speed=1316907B/s
+12-09 22:01:13.705 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=44020312 speed=1415284B/s
+12-09 22:01:14.705 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=47043160 speed=1810007B/s
+12-09 22:01:16.368 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=48644696 speed=1602575B/s
+12-09 22:01:17.368 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=51528280 speed=1918731B/s
+12-09 22:01:18.814 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=53203544 speed=1731316B/s
+12-09 22:01:20.471 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=56160856 speed=1744671B/s
+12-09 22:01:21.495 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=57639512 speed=1669503B/s
+12-09 22:01:23.134 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=60658264 speed=1712583B/s
+12-09 22:01:25.064 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=63742552 speed=1683956B/s
+12-09 22:01:26.168 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=65217112 speed=1597182B/s
+12-09 22:01:27.482 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=66695768 speed=1479213B/s
+12-09 22:01:29.146 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=69780056 speed=1572516B/s
+12-09 22:01:30.146 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=71656024 speed=1648379B/s
+12-09 22:01:31.974 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=74338904 speed=1603399B/s
+12-09 22:01:33.112 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=75883096 speed=1541485B/s
+12-09 22:01:34.798 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=78901848 speed=1603734B/s
+12-09 22:01:35.798 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=81125976 speed=1603734B/s
+12-09 22:01:36.968 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=81855064 speed=1474804B/s
+12-09 22:01:39.295 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=84746840 speed=1416779B/s
+12-09 22:01:41.233 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=87765592 speed=1452000B/s
+12-09 22:01:42.778 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=90722904 speed=1567839B/s
+12-09 22:01:44.276 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=93803096 speed=1689587B/s
+12-09 22:01:45.276 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=96830040 speed=1689587B/s
+12-09 22:01:46.901 I/PNTome.Sync( 7766): server transfer: complete=1/3 bytes=98366040 speed=1754535B/s
+12-09 22:01:47.779 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=1754535B/s
+12-09 22:01:47.782 I/PNTome.HTTP( 7766): <-- GET /media/d77628ec549874a5c39aeddcac1e5e64271d0c1e -> 200
+12-09 22:01:52.742 I/PNTome.HTTP( 7766): --> GET /media/d77628ec549874a5c39aeddcac1e5e64271d0c1e secret=present
+12-09 22:01:52.758 I/PNTome.HTTP( 7766): /media/d77628ec549874a5c39aeddcac1e5e64271d0c1e streaming 78282527 bytes (audio/mpeg)
+12-09 22:01:52.760 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=1393491B/s
+12-09 22:01:55.456 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=783838B/s
+12-09 22:01:56.508 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=587878B/s
+12-09 22:01:58.222 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=440908B/s
+12-09 22:01:59.977 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=330681B/s
+12-09 22:02:01.487 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=248010B/s
+12-09 22:02:03.201 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=186007B/s
+12-09 22:02:05.049 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=139505B/s
+12-09 22:02:07.017 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=104628B/s
+12-09 22:02:08.679 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=78471B/s
+12-09 22:02:10.345 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=58853B/s
+12-09 22:02:11.953 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=44139B/s
+12-09 22:02:13.565 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=33104B/s
+12-09 22:02:15.444 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=24828B/s
+12-09 22:02:16.471 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=18621B/s
+12-09 22:02:18.256 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=13965B/s
+12-09 22:02:19.877 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=10473B/s
+12-09 22:02:21.700 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=7854B/s
+12-09 22:02:23.420 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=5890B/s
+12-09 22:02:25.236 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=4417B/s
+12-09 22:02:26.763 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=3312B/s
+12-09 22:02:27.833 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=2484B/s
+12-09 22:02:29.403 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=1863B/s
+12-09 22:02:30.912 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=1397B/s
+12-09 22:02:32.625 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=1047B/s
+12-09 22:02:34.368 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=785B/s
+12-09 22:02:35.962 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=588B/s
+12-09 22:02:36.003 I/PNTome.HTTP( 7766): <-- GET /media/d77628ec549874a5c39aeddcac1e5e64271d0c1e -> 200
+12-09 22:02:40.834 I/PNTome.HTTP( 7766): --> GET /media/d77628ec549874a5c39aeddcac1e5e64271d0c1e secret=present
+12-09 22:02:40.856 I/PNTome.HTTP( 7766): /media/d77628ec549874a5c39aeddcac1e5e64271d0c1e streaming 78282527 bytes (audio/mpeg)
+12-09 22:02:40.859 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=441B/s
+12-09 22:02:41.933 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=330B/s
+12-09 22:02:43.667 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=247B/s
+12-09 22:02:45.375 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=185B/s
+12-09 22:02:47.124 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=138B/s
+12-09 22:02:48.673 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=103B/s
+12-09 22:02:50.157 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=77B/s
+12-09 22:02:51.874 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=57B/s
+12-09 22:02:52.964 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=42B/s
+12-09 22:02:54.779 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=31B/s
+12-09 22:02:56.442 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=23B/s
+12-09 22:02:57.965 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=17B/s
+12-09 22:02:59.709 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=12B/s
+12-09 22:03:01.231 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=9B/s
+12-09 22:03:02.877 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=6B/s
+12-09 22:03:03.888 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=4B/s
+12-09 22:03:05.455 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=3B/s
+12-09 22:03:07.189 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=2B/s
+12-09 22:03:09.106 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=1B/s
+12-09 22:03:10.694 I/PNTome.Sync( 7766): server transfer: complete=2/3 bytes=100184439 speed=0B/s
+12-09 22:03:24.204 I/PNTome.HTTP( 7766): <-- GET /media/d77628ec549874a5c39aeddcac1e5e64271d0c1e -> 200
