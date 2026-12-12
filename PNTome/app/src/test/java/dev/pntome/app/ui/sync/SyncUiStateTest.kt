@@ -93,6 +93,18 @@ class SyncUiStateTest {
     }
 
     @Test
+    fun `cleaning up shows a disabled Cancel and blocks a new sync`() {
+        val cleaning = state(syncState = SyncState.CleaningUp)
+        assertTrue(cleaning.isCleaningUp)
+        assertTrue(cleaning.showCancel)
+        assertFalse(cleaning.cancelEnabled)
+        assertFalse(cleaning.canStartSync)
+        assertFalse(cleaning.isSyncing)
+        assertNull(cleaning.disabledReason)
+        assertTrue(state(syncState = SyncState.Running(0, 1, 0L)).cancelEnabled)
+    }
+
+    @Test
     fun `serverUrl is exposed only from a Running state (Req 5_8)`() {
         assertEquals(
             "http://192.168.1.5:8080",

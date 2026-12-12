@@ -52,8 +52,8 @@ import javax.inject.Inject
  * (task 10) calls:
  * - [start] → [ACTION_START]: acquire the Wi-Fi lock, go foreground, launch
  *   [SyncOrchestrator.startSync] once (double-start guarded by [syncLaunched]).
- * - [cancel] → [ACTION_CANCEL]: call [SyncOrchestrator.cancelSync] then [stopSelf].
- *   The notification's Cancel action fires this same action.
+ * - [cancel] → [ACTION_CANCEL]: run [SyncOrchestrator.cancelSync] (stop + clean-up) and
+ *   [stopSelf] when it returns. The notification's Cancel action fires this same action.
  *
  * It observes [SyncOrchestrator.state] on [lifecycleScope]: intermediate states update the
  * notification (Preparing → indeterminate; Running → determinate progress); any terminal state
@@ -93,8 +93,13 @@ class SyncForegroundService : LifecycleService() {
 
         when (intent?.action) {
             ACTION_CANCEL -> {
-                lifecycleScope.launch { orchestrator.cancelSync() }
-                stopSelf()
+                // Stop only once clean-up is over: stopSelf() cancels lifecycleScope, which would
+                // kill the clean-up (reconnect + STATS request) half way.
+                lifecycleScope.launch {
+                    orchestrator.cancelSync()
+                    stopForegroundCompat()
+                    stopSelf()
+                }
                 return START_NOT_STICKY
             }
 
@@ -133,7 +138,8 @@ class SyncForegroundService : LifecycleService() {
             orchestrator.state.collect { state ->
                 when (state) {
                     is SyncState.Preparing,
-                    is SyncState.Running -> updateNotification(buildNotification(state))
+                    is SyncState.Running,
+                    is SyncState.CleaningUp -> updateNotification(buildNotification(state))
 
                     is SyncState.Completed,
                     is SyncState.Error,
@@ -229,13 +235,20 @@ class SyncForegroundService : LifecycleService() {
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setContentIntent(contentPendingIntent())
-            .addAction(
+        // No Cancel action while cleaning up: the sync is already being cancelled.
+        if (state !is SyncState.CleaningUp) {
+            builder.addAction(
                 android.R.drawable.ic_menu_close_clear_cancel,
                 getString(R.string.sync_action_cancel),
                 cancelPendingIntent()
             )
+        }
 
         when (state) {
+            is SyncState.CleaningUp -> {
+                builder.setContentText(getString(R.string.sync_notification_cleaning_up))
+                builder.setProgress(0, 0, true)
+            }
             is SyncState.Running -> {
                 builder.setContentText(
                     getString(

@@ -8,6 +8,7 @@
     <string name="sync_notification_preparing">Preparing…</string>
     <string name="sync_notification_progress">%1$d of %2$d tracks</string>
     <string name="sync_action_cancel">Cancel</string>
+    <string name="sync_notification_cleaning_up">Cleaning up…</string>
     <string name="sync_timeout_title">Sync stopped</string>
     <string name="sync_timeout_message">Android limits how long a sync can run in the background. Open PNTome to start it again.</string>
 

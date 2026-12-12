@@ -70,6 +70,13 @@ data class SyncUiState(
         get() = syncState is SyncState.Preparing || syncState is SyncState.Running
 
     /**
+     * True while a cancelled sync is being cleaned up (transfer stopped, watch report being
+     * fetched). Sync stays unavailable and Cancel is shown disabled as "Cleaning up…".
+     */
+    val isCleaningUp: Boolean
+        get() = syncState is SyncState.CleaningUp
+
+    /**
      * Whether both gating preconditions are met: paired AND folders non-empty (Req 6.1, 2.4).
      * This is the "could a sync ever start" condition, independent of a sync being in flight.
      */
@@ -81,10 +88,14 @@ data class SyncUiState(
      * (Req 6.1, 6.6). While a sync runs the button is replaced by Cancel.
      */
     val canStartSync: Boolean
-        get() = canSync && !isSyncing
+        get() = canSync && !isSyncing && !isCleaningUp
 
-    /** Show a Cancel affordance while a sync is active (Req 6.5). */
+    /** Show a Cancel affordance while a sync is active (Req 6.5) or being cleaned up. */
     val showCancel: Boolean
+        get() = isSyncing || isCleaningUp
+
+    /** Cancel can be pressed only while syncing; during clean-up it is disabled. */
+    val cancelEnabled: Boolean
         get() = isSyncing
 
     /** Show a Retry affordance when the last attempt failed (Req 6.4). */
@@ -105,7 +116,7 @@ data class SyncUiState(
      */
     val disabledReason: String?
         get() = when {
-            isSyncing -> null
+            isSyncing || isCleaningUp -> null
             !isPaired && !hasFolders -> "Pair your watch and add a music folder to sync."
             !isPaired -> "Pair your watch to sync."
             !hasFolders -> "Add a music folder to sync."

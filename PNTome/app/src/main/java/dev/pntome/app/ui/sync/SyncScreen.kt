@@ -121,6 +121,8 @@ fun SyncContent(
 
                 is SyncState.Completed -> CompletedState(summary = sync.summary)
 
+                is SyncState.CleaningUp -> CleaningUpState()
+
                 // Idle / Cancelled: resting state — offer Sync (gated) and show the last run.
                 is SyncState.Idle,
                 is SyncState.Cancelled -> IdleState(state = state)
@@ -131,9 +133,10 @@ fun SyncContent(
             if (state.showCancel) {
                 OutlinedButton(
                     onClick = onCancelClicked,
+                    enabled = state.cancelEnabled,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Cancel")
+                    Text(if (state.isCleaningUp) "Cleaning up…" else "Cancel")
                 }
             } else if (!state.showRetry) {
                 SyncButton(state = state, onSyncClicked = onSyncClicked)
@@ -368,6 +371,16 @@ private fun PreparingState() {
     CircularProgressIndicator()
     Text(
         text = "Preparing sync…",
+        style = MaterialTheme.typography.bodyLarge,
+    )
+}
+
+/** Clean-up after Cancel: the transfer is stopped and the watch's report is being fetched. */
+@Composable
+private fun CleaningUpState() {
+    CircularProgressIndicator()
+    Text(
+        text = "Transfer stopped. Getting the watch's report…",
         style = MaterialTheme.typography.bodyLarge,
     )
 }

@@ -50,6 +50,13 @@ sealed interface SyncState {
     /** Sync failed (watch-reported error or control-channel drop); retryable (Req 6.4). */
     data class Error(val message: String) : SyncState
 
+    /**
+     * The user cancelled: the transfer has been stopped and the phone is recovering the control
+     * channel and asking the watch for its STATS (incl. its last-transfer report) and debug log.
+     * Ends in [Cancelled]. New syncs and a second cancel are refused while in this state.
+     */
+    data object CleaningUp : SyncState
+
     /** Sync was cancelled by the user; the server has been stopped (Req 6.5). */
     data object Cancelled : SyncState
 }

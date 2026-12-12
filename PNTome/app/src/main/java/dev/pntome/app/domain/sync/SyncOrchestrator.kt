@@ -20,10 +20,25 @@ import dev.pntome.app.net.server.SyncSession
 import dev.pntome.app.net.server.SyncSessionHolder
 import dev.pntome.app.net.server.WifiGuard
 import dev.pntome.app.net.server.WifiStatus
+import dev.pntome.app.net.garmin.ConnectionState
+import dev.pntome.app.net.garmin.messages.ControlMessage
+import dev.pntome.app.net.garmin.messages.Ping
+import dev.pntome.app.net.garmin.messages.Stats
+import dev.pntome.app.net.garmin.messages.WatchLogLine
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.filter
+import java.util.concurrent.atomic.AtomicBoolean
 import dev.pntome.app.net.server.TransferProgress
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -50,6 +65,24 @@ internal const val IDLE_TIMEOUT_MS = 300_000L
 
 /** How often the timeouts are checked. */
 internal const val TIMEOUT_TICK_MS = 2_000L
+
+/** Clean-up after cancel: max wait for the cancelled sync coroutine to finish its teardown. */
+internal const val CLEANUP_JOIN_TIMEOUT_MS = 5_000L
+
+/** Clean-up after cancel: max time for re-connecting the control channel. */
+internal const val CLEANUP_CONNECT_TIMEOUT_MS = 10_000L
+
+/** Clean-up after cancel: how long to wait for STATS after each PING. */
+internal const val CLEANUP_STATS_TIMEOUT_MS = 8_000L
+
+/** Clean-up after cancel: PINGs sent before giving up on STATS. */
+internal const val CLEANUP_PING_ATTEMPTS = 2
+
+/** Clean-up after cancel: after STATS, keep listening for watch log lines until this quiet gap. */
+internal const val CLEANUP_LOG_QUIET_MS = 2_500L
+
+/** Clean-up after cancel: hard cap on listening for watch log lines after STATS. */
+internal const val CLEANUP_LOG_WINDOW_MS = 10_000L
 
 /**
  * Orchestration core of a sync (design §5.6; Req 5.6, 5.7, 6.1–6.6, 8.3).
@@ -86,8 +119,12 @@ internal const val TIMEOUT_TICK_MS = 2_000L
  * ## Cancel semantics
  * There is no `CANCEL` message in the control protocol. [cancelSync] therefore stops the local
  * server and clears the session (the watch observes the data channel going away and stops
- * fetching) and sets [SyncState.Cancelled]. No new wire type is invented (that would require a
- * coordinated change to the shared [dev.pntome.app.net.garmin.messages.ControlMessage] contract).
+ * fetching), cancels the running [startSync] coroutine, and then runs a clean-up phase
+ * ([SyncState.CleaningUp]): it re-connects the control channel (re-registering for watch
+ * messages, in case the phone stopped receiving them) and sends `PING` until the watch answers
+ * with `STATS`, which carries the watch's report of what it really stored. Debug watch builds
+ * also forward their log on that `PING`, so clean-up listens a little longer for those lines.
+ * It ends in [SyncState.Cancelled]. No new wire type is invented.
  *
  * ## Scope / testability
  * Collaborators are injected; [ControlChannel] is already an interface (fakeable). The server
@@ -135,6 +172,24 @@ class SyncOrchestrator @Inject constructor(
     /** See [TIMEOUT_TICK_MS]; a var so unit tests can shorten it. */
     internal var timeoutTickMs: Long = TIMEOUT_TICK_MS
 
+    /** Clean-up timings (see the CLEANUP_* constants); vars so unit tests can shorten them. */
+    internal var cleanupJoinTimeoutMs: Long = CLEANUP_JOIN_TIMEOUT_MS
+    internal var cleanupConnectTimeoutMs: Long = CLEANUP_CONNECT_TIMEOUT_MS
+    internal var cleanupStatsTimeoutMs: Long = CLEANUP_STATS_TIMEOUT_MS
+    internal var cleanupPingAttempts: Int = CLEANUP_PING_ATTEMPTS
+    internal var cleanupLogQuietMs: Long = CLEANUP_LOG_QUIET_MS
+    internal var cleanupLogWindowMs: Long = CLEANUP_LOG_WINDOW_MS
+
+    /** The coroutine running [startSync], so [cancelSync] can stop it; null when idle. */
+    @Volatile
+    private var activeSyncJob: Job? = null
+
+    /**
+     * True while [cancelSync]'s clean-up runs. While set, the cancelled sync can no longer
+     * overwrite [state] (see [publish]) and new syncs are refused.
+     */
+    private val cleaningUp = AtomicBoolean(false)
+
     /**
      * Run a sync end-to-end, suspending until it reaches a terminal state
      * ([SyncState.Completed], [SyncState.Error], or [SyncState.Cancelled]). Progress is published
@@ -161,15 +216,25 @@ class SyncOrchestrator @Inject constructor(
      * [SyncState.Preparing], so the observer sees a correct in-progress state instead.
      */
     fun beginSync() {
+        if (cleaningUp.get()) {
+            logger.w(tag, "beginSync ignored: clean-up after cancel is still running")
+            return
+        }
         _state.value = SyncState.Preparing
     }
 
     suspend fun startSync(): SyncState {
+        // A new sync must not start while the previous one is still being cleaned up.
+        if (cleaningUp.get()) {
+            logger.w(tag, "startSync rejected: clean-up after cancel is still running")
+            return _state.value
+        }
         // Req 6.6: reject a concurrent sync without disturbing the active one.
         if (!syncMutex.tryLock()) {
             logger.w(tag, "startSync rejected: a sync is already active (Req 6.6)")
             return _state.value
         }
+        activeSyncJob = currentCoroutineContext()[Job]
 
         try {
             logger.i(tag, "startSync: state=Preparing")
@@ -178,7 +243,7 @@ class SyncOrchestrator @Inject constructor(
             // Completed/Error/Cancelled (which would make the foreground service stopSelf() and
             // cancel this very sync). beginSync() already sets Preparing synchronously for that
             // reason; this keeps it true on the direct startSync() path too.
-            _state.value = SyncState.Preparing
+            publish(SyncState.Preparing)
 
             // Req 6.1: a sync requires an active pairing (pairingId + sharedSecret).
             val pairing = pairingStore.get()
@@ -316,23 +381,117 @@ class SyncOrchestrator @Inject constructor(
         } finally {
             // Req 5.6: never leave the server running or a session installed.
             logger.i(tag, "sync teardown: stopping server + clearing session")
-            stopServerAndClearSession()
+            // NonCancellable: after a cancel the coroutine is already cancelled, and a suspending
+            // stop() would otherwise throw before the server is actually stopped.
+            withContext(NonCancellable) { stopServerAndClearSession() }
+            activeSyncJob = null
             syncMutex.unlock()
         }
     }
 
     /**
-     * Cancel the active sync (Req 6.5). Stops the local server and clears the session so the
-     * watch stops fetching, and transitions [state] to [SyncState.Cancelled].
+     * Cancel the active sync (Req 6.5) and clean up. Suspends until clean-up is over.
      *
-     * Because there is no `CANCEL` control message (see class doc), cancellation is signalled
-     * by tearing down the data channel rather than sending a wire message. Safe to call when no
-     * sync is active (it still ensures the server is stopped).
+     * 1. [SyncState.CleaningUp]; stop the local server and clear the session so the watch stops
+     *    fetching (there is no `CANCEL` control message, see class doc);
+     * 2. cancel the [startSync] coroutine and wait (bounded) for its teardown;
+     * 3. recover the control channel and request the watch's `STATS` (see [recoverAndRefresh]);
+     * 4. [SyncState.Cancelled].
+     *
+     * Safe to call when no sync is active (it still stops the server and asks for `STATS`). A call
+     * while clean-up is already running is ignored.
      */
     suspend fun cancelSync() {
-        logger.i(tag, "cancelSync: tearing down data channel -> Cancelled")
-        stopServerAndClearSession()
-        _state.value = SyncState.Cancelled
+        if (!cleaningUp.compareAndSet(false, true)) {
+            logger.i(tag, "cancelSync ignored: clean-up already running")
+            return
+        }
+        try {
+            logger.i(tag, "cancelSync: stopping transfer -> CleaningUp")
+            _state.value = SyncState.CleaningUp
+            stopServerAndClearSession()
+            activeSyncJob?.let { job ->
+                job.cancel()
+                if (withTimeoutOrNull(cleanupJoinTimeoutMs) { job.join() } == null) {
+                    logger.w(tag, "cancelSync: cancelled sync did not finish within ${cleanupJoinTimeoutMs}ms")
+                }
+            }
+            recoverAndRefresh()
+        } catch (c: CancellationException) {
+            logger.i(tag, "cancelSync: clean-up interrupted")
+            throw c
+        } catch (t: Throwable) {
+            logger.w(tag, "cancelSync: clean-up failed: ${t.javaClass.simpleName}")
+        } finally {
+            cleaningUp.set(false)
+            _state.value = SyncState.Cancelled
+            logger.i(tag, "cancelSync: clean-up finished -> Cancelled")
+        }
+    }
+
+    /**
+     * Clean-up step: make sure the phone can hear the watch again and ask it for `STATS`.
+     *
+     * Re-connecting re-resolves the device and re-registers for app events: a sync can end with
+     * the watch's final status and `STATS` never reaching the phone, and a plain `PING` then
+     * leaves the old numbers on screen. `STATS` itself is applied by its normal collector (the
+     * Sync screen's view model); this only requests it and waits for it, then listens briefly for
+     * the watch's forwarded log lines. Never throws (except cancellation).
+     */
+    private suspend fun recoverAndRefresh() {
+        val pairing = pairingStore.get() ?: run {
+            logger.i(tag, "cleanup: not paired; nothing to refresh")
+            return
+        }
+        val connected = withTimeoutOrNull(cleanupConnectTimeoutMs) {
+            runCatching { controlChannel.connect() }
+                .onFailure { logger.w(tag, "cleanup: connect() threw ${it.javaClass.simpleName}") }
+            true
+        } ?: false
+        val connection = controlChannel.connectionState.value
+        logger.i(tag, "cleanup: reconnect ${if (connected) "done" else "timed out"}, state=${connection::class.simpleName}")
+        if (connection !is ConnectionState.Connected) {
+            logger.w(tag, "cleanup: watch not reachable; skipping STATS request")
+            return
+        }
+        for (attempt in 1..cleanupPingAttempts) {
+            if (requestStats(pairing.pairingId, attempt)) return
+        }
+        logger.w(tag, "cleanup: no STATS after $cleanupPingAttempts PING(s); watch report not refreshed")
+    }
+
+    /** Send one `PING` and wait for the matching `STATS`, then for log lines. True when STATS came. */
+    private suspend fun requestStats(pairingId: String, attempt: Int): Boolean = coroutineScope {
+        val events = Channel<ControlMessage>(Channel.UNLIMITED)
+        // UNDISPATCHED: subscribed before the PING goes out, so a fast STATS is not missed.
+        val collector = launch(start = CoroutineStart.UNDISPATCHED) {
+            controlChannel.incoming
+                .filter { (it is Stats && it.pairingId == pairingId) || it is WatchLogLine }
+                .collect { events.trySend(it) }
+        }
+        // The SDK sometimes never calls back for a delivered message, so the send is not awaited.
+        val send = launch { controlChannel.send(Ping(pairingId = pairingId)) }
+        try {
+            logger.i(tag, "cleanup: PING #$attempt sent, waiting for STATS")
+            val gotStats = withTimeoutOrNull(cleanupStatsTimeoutMs) {
+                while (events.receive() !is Stats) { /* log lines before STATS: keep waiting */ }
+                true
+            } ?: false
+            if (!gotStats) {
+                logger.w(tag, "cleanup: no STATS within ${cleanupStatsTimeoutMs}ms after PING #$attempt")
+                return@coroutineScope false
+            }
+            logger.i(tag, "cleanup: STATS received; listening for watch log lines")
+            var lines = 0
+            withTimeoutOrNull(cleanupLogWindowMs) {
+                while (withTimeoutOrNull(cleanupLogQuietMs) { events.receive() } != null) lines++
+            }
+            logger.i(tag, "cleanup: $lines watch message(s) after STATS")
+            true
+        } finally {
+            collector.cancel()
+            send.cancel()
+        }
     }
 
     /**
@@ -501,7 +660,7 @@ class SyncOrchestrator @Inject constructor(
             val sp = serverProgress
             val tracksDone = maxOf(watchDone, sp?.tracksComplete ?: 0)
             val bytesSent = maxOf(watchBytes, sp?.bytesServed ?: 0L)
-            _state.value = SyncState.Running(
+            publish(SyncState.Running(
                 tracksDone = tracksDone,
                 tracksTotal = sp?.tracksTotal?.takeIf { it > 0 } ?: totalTracks,
                 bytesSent = bytesSent,
@@ -510,7 +669,7 @@ class SyncOrchestrator @Inject constructor(
                 speedBytesPerSec = sp?.speedBytesPerSec,
                 serverUrl = serverUrl, // Req 5.8: surface the LAN address to the UI.
                 networkKind = networkKind
-            )
+            ))
         }
 
         if (terminal == null) {
@@ -539,8 +698,21 @@ class SyncOrchestrator @Inject constructor(
 
     /** Apply a terminal/intermediate [next] state and return it, for `return transition(...)`. */
     private fun transition(next: SyncState): SyncState {
-        _state.value = next
+        publish(next)
         return next
+    }
+
+    /**
+     * Write [next] to [state] unless a cancel clean-up is running: the cancelled sync must not
+     * replace [SyncState.CleaningUp] (a terminal value would also make the foreground service stop
+     * and kill the clean-up). [cancelSync] writes its own states directly.
+     */
+    private fun publish(next: SyncState) {
+        if (cleaningUp.get()) {
+            logger.i(tag, "state ${next::class.simpleName} dropped: clean-up after cancel is running")
+            return
+        }
+        _state.value = next
     }
 
     /** Stop the server and clear the active session (Req 5.6); best-effort, never throws. */

@@ -14,6 +14,8 @@ import dev.pntome.app.domain.model.SyncState
 import dev.pntome.app.domain.model.Track
 import dev.pntome.app.net.garmin.ConnectionState
 import dev.pntome.app.net.garmin.FakeControlChannel
+import dev.pntome.app.net.garmin.messages.Ping
+import dev.pntome.app.net.garmin.messages.Stats
 import dev.pntome.app.net.garmin.messages.SyncManifest
 import dev.pntome.app.net.garmin.messages.SyncStatus
 import dev.pntome.app.net.server.PNTomeHttpServer
@@ -135,6 +137,11 @@ class SyncOrchestratorTest {
             libraryRefresher = refresher,
             logger = NoopLogger,
         )
+        // Keep the cancel clean-up short in tests.
+        orchestrator.cleanupConnectTimeoutMs = 1_000L
+        orchestrator.cleanupStatsTimeoutMs = 300L
+        orchestrator.cleanupLogQuietMs = 50L
+        orchestrator.cleanupLogWindowMs = 200L
     }
 
     /** Fake rescan: counts calls and runs an optional action (to mutate the cache mid-refresh). */
@@ -487,27 +494,73 @@ class SyncOrchestratorTest {
     // --- Cancel (Req 6.5) -----------------------------------------------------------------------
 
     @Test
-    fun `cancelSync stops the server, clears the session and sets Cancelled`() = runBlocking {
+    fun `cancelSync stops the transfer, cleans up and ends Cancelled once STATS arrive`() = runBlocking {
         pairingStore.save(pairing)
         seedTracks(track("a"))
-
         val run = startSyncAsync()
         awaitSent()
         assertTrue(httpServer.isRunning)
         assertNotNull(sessionHolder.current)
 
-        orchestrator.cancelSync()
+        val cancel = async(Dispatchers.Default) { orchestrator.cancelSync() }
 
-        awaitUntil("state becomes Cancelled") { orchestrator.state.value is SyncState.Cancelled }
+        awaitUntil("state becomes CleaningUp") { orchestrator.state.value is SyncState.CleaningUp }
+        awaitUntil("server stopped") { !httpServer.isRunning }
+        awaitUntil("session cleared") { sessionHolder.current == null }
+        // The PING's STATS subscription is in place before the PING is recorded as sent.
+        awaitUntil("a PING to be sent") { channel.sent.any { it is Ping } }
+        assertEquals(SyncState.CleaningUp, orchestrator.state.value)
+        channel.emitIncoming(stats())
+
+        withTimeout(POLL_TIMEOUT_MS) { cancel.await() }
         assertEquals(SyncState.Cancelled, orchestrator.state.value)
-        assertFalse(httpServer.isRunning)
-        assertNull(sessionHolder.current)
+        assertEquals("one PING when STATS come back", 1, channel.sent.count { it is Ping })
+        assertTrue("clean-up re-connects the control channel", channel.connectCount >= 1)
+        assertTrue("the running sync coroutine is cancelled", run.isCancelled)
+    }
 
-        // The still-collecting startSync is unblocked by a terminal status so the launched
-        // coroutine ends and the test completes cleanly (its own finally re-asserts teardown).
-        channel.emitIncoming(terminalStatus(done = 1, total = 1, bytes = 10L))
-        awaitTerminal(run)
-        Unit
+    @Test
+    fun `cancelSync without STATS retries the PING and still ends Cancelled`() = runBlocking {
+        pairingStore.save(pairing)
+        seedTracks(track("a"))
+        startSyncAsync()
+        awaitSent()
+
+        withTimeout(POLL_TIMEOUT_MS) { orchestrator.cancelSync() }
+
+        assertEquals(SyncState.Cancelled, orchestrator.state.value)
+        assertEquals(CLEANUP_PING_ATTEMPTS, channel.sent.count { it is Ping })
+        assertFalse(httpServer.isRunning)
+    }
+
+    @Test
+    fun `cancelSync skips the STATS request when the watch is not reachable`() = runBlocking {
+        pairingStore.save(pairing)
+        channel.setConnectionState(ConnectionState.Disconnected)
+
+        withTimeout(POLL_TIMEOUT_MS) { orchestrator.cancelSync() }
+
+        assertEquals(SyncState.Cancelled, orchestrator.state.value)
+        assertTrue(channel.sent.none { it is Ping })
+    }
+
+    @Test
+    fun `a new sync is refused while clean-up runs`() = runBlocking {
+        pairingStore.save(pairing)
+        seedTracks(track("a"))
+        val cancel = async(Dispatchers.Default) { orchestrator.cancelSync() }
+        awaitUntil("a PING to be sent") { channel.sent.any { it is Ping } }
+
+        orchestrator.beginSync()
+        val refused = orchestrator.startSync()
+
+        assertEquals(SyncState.CleaningUp, refused)
+        assertEquals(SyncState.CleaningUp, orchestrator.state.value)
+        assertFalse("no server for a refused sync", httpServer.isRunning)
+        assertTrue(channel.sent.none { it is SyncManifest })
+        channel.emitIncoming(stats())
+        withTimeout(POLL_TIMEOUT_MS) { cancel.await() }
+        assertEquals(SyncState.Cancelled, orchestrator.state.value)
     }
 
     // --- Cancellation is propagated, not swallowed as Error -------------------------------------
@@ -601,6 +654,14 @@ class SyncOrchestratorTest {
             while (!condition()) delay(POLL_STEP_MS)
         }
     }
+
+    private fun stats(): Stats = Stats(
+        pairingId = pairing.pairingId,
+        fileCount = 6,
+        folderCount = 1,
+        rptTotal = 6,
+        rptStored = 6,
+    )
 
     private fun terminalStatus(done: Int, total: Int, bytes: Long): SyncStatus =
         SyncStatus(
