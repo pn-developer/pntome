@@ -57,4 +57,22 @@ object ScanPaths {
         val dot = name.lastIndexOf('.')
         return if (dot > 0) name.substring(0, dot) else name
     }
+
+    /**
+     * The MIME type for [fileName] based on its extension (case-insensitive), or [providerMime]
+     * when the extension is not a known audio format. Providers sometimes report a wrong type
+     * (e.g. `audio/mpeg` for an `.m4a`), which makes the watch pick the wrong encoding.
+     */
+    fun mimeForFileName(fileName: String, providerMime: String?): String? {
+        val dot = fileName.lastIndexOf('.')
+        val ext = if (dot >= 0) fileName.substring(dot + 1).lowercase() else ""
+        return when (ext) {
+            "mp3" -> "audio/mpeg"
+            "m4a" -> "audio/mp4"
+            "aac" -> "audio/aac"
+            "wav" -> "audio/wav"
+            "flac" -> "audio/flac"
+            else -> providerMime
+        }
+    }
 }

@@ -76,4 +76,22 @@ class ScanPathsTest {
     fun `titleFromFileName strips only the final extension`() {
         assertEquals("song.live", ScanPaths.titleFromFileName("song.live.flac"))
     }
+
+    // --- mimeForFileName -------------------------------------------------------------------
+
+    @Test
+    fun `mimeForFileName maps known extensions and overrides the provider type`() {
+        assertEquals("audio/mpeg", ScanPaths.mimeForFileName("a.mp3", "audio/x"))
+        assertEquals("audio/mp4", ScanPaths.mimeForFileName("book.m4a", "audio/mpeg"))
+        assertEquals("audio/aac", ScanPaths.mimeForFileName("a.aac", null))
+        assertEquals("audio/wav", ScanPaths.mimeForFileName("a.wav", "audio/x-wav"))
+        assertEquals("audio/flac", ScanPaths.mimeForFileName("a.FLAC", "application/octet-stream"))
+    }
+
+    @Test
+    fun `mimeForFileName falls back to the provider type for unknown extensions`() {
+        assertEquals("audio/ogg", ScanPaths.mimeForFileName("a.ogg", "audio/ogg"))
+        assertEquals("audio/x", ScanPaths.mimeForFileName("noext", "audio/x"))
+        assertEquals(null, ScanPaths.mimeForFileName("a.xyz", null))
+    }
 }
