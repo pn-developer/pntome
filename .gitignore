@@ -27,3 +27,4 @@ DEADJOE
 
 # Local deploy configuration
 .deploy_env
+.env
