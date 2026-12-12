@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# deploy_local.sh — build a DEBUG PNTomeGo .prg and sideload it to your own watch(es) connected
+# deploy_local_fenix.sh — build a DEBUG PNTomeGo .prg and sideload it to your own watch(es) connected
 # over MTP (KDE).
 #
-# Your watches are listed in PNTomeGo/.env (not committed):
+# Your watches are listed in <repo root>/.env (not committed; see .env.example):
 #
 #   LOCAL_FENIX_MODELS="fenix6spro=fenix 6S Pro;fenix8solar51mm=fenix 8 - 51mm"
 #
@@ -18,13 +18,17 @@
 # With no watch mounted, it prints a message and exits 0.
 #
 # Usage:
-#   ./deploy_local.sh           build + deploy to the mounted watch(es), asking for each
-#   ./deploy_local.sh -y        same, without asking
-#   ./deploy_local.sh --log     print the log file of each mounted watch (no build)
+#   scripts/deploy_local_fenix.sh          build + deploy to the mounted watch(es), asking for each
+#   scripts/deploy_local_fenix.sh -y       same, without asking
+#   scripts/deploy_local_fenix.sh --log    print the log file of each mounted watch (no build)
+#
+# Works the same from the repo root, PNTomeGo/ or scripts/ (PNTomeGo/deploy_local_fenix.sh is a symlink).
 #
 # Requires kioclient5 (KDE) and a watch mounted by KDE's MTP handler (mtp:/).
 set -euo pipefail
-cd "$(dirname "$0")"
+# shellcheck source=lib/env.sh
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lib/env.sh"
+cd "$REPO_ROOT/PNTomeGo"
 
 GREEN='\033[0;32m'
 RED='\033[0;31m'
@@ -32,7 +36,7 @@ YELLOW='\033[1;33m'
 NC='\033[0m'
 info() { echo -e "${GREEN}==> $*${NC}"; }
 warn() { echo -e "${YELLOW}$*${NC}"; }
-die() { echo -e "${RED}deploy_local.sh: $*${NC}" >&2; exit 1; }
+die() { echo -e "${RED}deploy_local_fenix.sh: $*${NC}" >&2; exit 1; }
 
 SHOW_LOG=0
 ASSUME_YES=0
@@ -45,36 +49,10 @@ for arg in "$@"; do
   esac
 done
 
-ENV_FILE=".env"
-[ -f "$ENV_FILE" ] || die "$ENV_FILE not found. Create it with, for example:
-  LOCAL_FENIX_MODELS=\"fenix6spro=fenix 6S Pro;fenix8solar51mm=fenix 8 - 51mm\""
-set -a
-# shellcheck source=/dev/null
-source "$ENV_FILE"
-set +a
-[ -n "${LOCAL_FENIX_MODELS:-}" ] || die "LOCAL_FENIX_MODELS is not set in $ENV_FILE"
-
-command -v kioclient5 >/dev/null 2>&1 || die "kioclient5 not found (KDE kio client)"
-KIO=(kioclient5 --noninteractive --platform offscreen)
-
-# Directory listing without the "." entry. Empty output when the URL can't be listed.
-mtp_ls() {
-  timeout 30 "${KIO[@]}" ls "$1" 2>/dev/null | grep -v -x -e '\.' -e '' || true
-}
-
-# Device id configured for an MTP device name, or empty when the watch is not in the list.
-device_id_for() {
-  local mtp_name="$1" entry
-  local IFS=';'
-  for entry in $LOCAL_FENIX_MODELS; do
-    entry="${entry#"${entry%%[![:space:]]*}"}"   # trim leading spaces
-    if [ "${entry#*=}" = "$mtp_name" ]; then
-      echo "${entry%%=*}"
-      return
-    fi
-  done
-}
-
+load_env
+# shellcheck source=lib/watch.sh
+source "$REPO_ROOT/scripts/lib/watch.sh"
+require_watch_tools
 ask() {
   [ "$ASSUME_YES" = 1 ] && return 0
   local reply
@@ -128,7 +106,7 @@ handle_watch() {
   echo "   copying $(basename "$prg") -> GARMIN/${apps_name}/"
   "${KIO[@]}" --overwrite copy "file://$PWD/$prg" "${apps}/$(basename "$prg")" \
     || die "copy of $prg failed"
-  info "done: disconnect '$mtp_name' to let it install the app. Read the log later with ./deploy_local.sh --log"
+  info "done: disconnect '$mtp_name' to let it install the app. Read the log later with scripts/deploy_local_fenix.sh --log"
 }
 
 mapfile -t MOUNTED < <(mtp_ls "mtp:/")

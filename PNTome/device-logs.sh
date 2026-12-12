@@ -1,0 +1,1 @@
+../scripts/device-logs.sh

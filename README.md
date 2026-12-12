@@ -159,8 +159,8 @@ If you renamed the `.prg` when copying it, the log file must match the new name.
 
 ### One-step build and deploy (MTP)
 
-`PNTomeGo/deploy_local.sh` builds a debug `.prg` and sideloads it to your own watches when they are
-connected over USB and mounted by KDE (MTP). List your watches in `PNTomeGo/.env` (git-ignored),
+`scripts/deploy_local_fenix.sh` (also reachable as `PNTomeGo/deploy_local_fenix.sh`) builds a debug `.prg` and sideloads it to your own watches when they are
+connected over USB and mounted by KDE (MTP). List your watches in the repo-root `.env` (git-ignored, template: `.env.example`),
 one `<device id>=<MTP device name>` entry per watch, separated by `;`:
 
 ```bash
@@ -174,11 +174,14 @@ list, the script asks `[y/n]`, then builds for that device id, creates
 it exits without doing anything.
 
 ```bash
-cd PNTomeGo
-./deploy_local.sh          # ask, build and deploy for each mounted watch
-./deploy_local.sh -y       # same, without asking
-./deploy_local.sh --log    # print the log file of each mounted watch (no build)
+scripts/deploy_local_fenix.sh          # ask, build and deploy for each mounted watch
+scripts/deploy_local_fenix.sh -y       # same, without asking
+scripts/deploy_local_fenix.sh --log    # print the log file of each mounted watch (no build)
 ```
+The same works from `PNTomeGo/` as `./deploy_local_fenix.sh`. The phone counterpart is
+`scripts/deploy_local_android.sh` (`PNTome/deploy_local_android.sh`), and `scripts/device-logs.sh`
+(`PNTome/device-logs.sh`, `PNTomeGo/device-logs.sh`) captures app version and logs from both devices
+into `out/device-logs/`. All of them read the repo-root `.env`.
 
 ### Debug build and phone-side log
 

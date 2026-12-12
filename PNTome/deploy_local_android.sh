@@ -1,0 +1,1 @@
+../scripts/deploy_local_android.sh
