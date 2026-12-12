@@ -756,6 +756,8 @@ module Repo {
 
     //! Storage key: the pending manifest's server base URL (one small string).
     const KEY_PM_SERVER_URL = "pm:serverUrl";
+    //! Storage key: the pending manifest's sync run id (Messages.FIELD_SYNC_ID), when the phone sent one.
+    const KEY_PM_SYNC_ID = "pm:syncId";
 
     //! Base storage key for the chunked pending-manifest track list. Chunks are
     //! "pm:trk:0", "pm:trk:1", ...; "pm:trk:count" holds the chunk count.
@@ -796,10 +798,15 @@ module Repo {
                 tracks.addAll(chunk as Array<Object?>);
             }
         }
-        return {
+        var manifest = {
             Messages.FIELD_SERVER_URL => serverUrl as String,
             Messages.FIELD_TRACKS => tracks
         };
+        var syncId = Application.Storage.getValue(KEY_PM_SYNC_ID);
+        if (syncId instanceof String) {
+            manifest.put(Messages.FIELD_SYNC_ID, syncId as String);
+        }
+        return manifest;
     }
 
     //! Persist the pending manifest { serverUrl, tracks:[...] }, replacing any
@@ -830,6 +837,12 @@ module Repo {
 
         Application.Storage.setValue(
             KEY_PM_SERVER_URL, serverUrl as Application.Storage.ValueType);
+        var syncId = manifest.get(Messages.FIELD_SYNC_ID);
+        if (syncId instanceof String) {
+            Application.Storage.setValue(KEY_PM_SYNC_ID, syncId as Application.Storage.ValueType);
+        } else {
+            Application.Storage.deleteValue(KEY_PM_SYNC_ID);
+        }
 
         var newCount = 0;
         var offset = 0;
@@ -867,6 +880,7 @@ module Repo {
         }
         Application.Storage.deleteValue(KEY_PM_TRACKS + KEY_INDEX_COUNT_SUFFIX);
         Application.Storage.deleteValue(KEY_PM_SERVER_URL);
+        Application.Storage.deleteValue(KEY_PM_SYNC_ID);
         deletePendingFetchFlag();
     }
 

@@ -83,6 +83,10 @@ module Messages {
     const FIELD_STORED = "stored";
     const FIELD_FAILED = "failed";
     const FIELD_SKIPPED = "skipped";
+    //! Sync run id (optional). The phone puts a fresh one in every SYNC_MANIFEST; the watch echoes
+    //! the id of the manifest a sync was started from in every SYNC_STATUS, so the phone can ignore
+    //! a late status from an older (e.g. cancelled) run.
+    const FIELD_SYNC_ID = "syncId";
     const FIELD_FILE_COUNT = "fileCount";
     const FIELD_FOLDER_COUNT = "folderCount";
     const FIELD_LAST_SYNC_AT = "lastSyncAt";
@@ -218,6 +222,14 @@ module Messages {
             msg.put(FIELD_ERROR, error);
         }
         return msg;
+    }
+
+    //! Add `syncId` (FIELD_SYNC_ID) to an outgoing SYNC_STATUS when it is a non-empty String;
+    //! otherwise leave the message unchanged (manifest from an older phone build).
+    function putSyncId(msg as Dictionary, syncId as Object?) as Void {
+        if (syncId instanceof String && !(syncId as String).equals("")) {
+            msg.put(FIELD_SYNC_ID, syncId);
+        }
     }
 
     //! Build a STATS { v, type, pairingId, fileCount, folderCount, lastSyncAt }

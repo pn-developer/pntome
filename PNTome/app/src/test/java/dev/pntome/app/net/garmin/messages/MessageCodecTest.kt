@@ -186,6 +186,28 @@ class MessageCodecTest {
     }
 
     @Test
+    fun `SYNC_MANIFEST carries syncId on the wire`() {
+        val map = MessageCodec.encodeToMap(
+            SyncManifest(pairingId = pairingId, serverUrl = "http://h:1", syncId = "run-1")
+        )
+        assertEquals("run-1", map["syncId"])
+    }
+
+    @Test
+    fun `SYNC_STATUS map decodes syncId, and without it to null`() {
+        val base = mapOf(
+            "v" to 1, "type" to "SYNC_STATUS", "pairingId" to pairingId,
+            "state" to "done", "done" to 1, "total" to 1, "bytesDone" to 0,
+        )
+        val withId = (MessageCodec.decodeAndValidateFromAny(base + ("syncId" to "run-1"), pairingId)
+            as DecodeResult.Valid).message as SyncStatus
+        assertEquals("run-1", withId.syncId)
+        val old = (MessageCodec.decodeAndValidateFromAny(base, pairingId) as DecodeResult.Valid)
+            .message as SyncStatus
+        assertEquals(null, old.syncId)
+    }
+
+    @Test
     fun `decodeAndValidateFromAny still accepts a legacy JSON String payload`() {
         val json = MessageCodec.encode(PairConfirm(pairingId = pairingId))
         val result = MessageCodec.decodeAndValidateFromAny(json, expectedPairingId = pairingId)

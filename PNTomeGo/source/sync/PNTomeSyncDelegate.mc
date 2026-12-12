@@ -34,6 +34,9 @@ class PNTomeSyncDelegate extends Communications.SyncDelegate {
     //! manifest + pairing are resolved. Held so onCancelSync can reach it to
     //! forward the cancel (Req 4.8). Null before onStartSync and between syncs.
     private var _downloader as Downloader?;
+    //! Sync run id of the manifest this sync started from (Messages.FIELD_SYNC_ID), or null.
+    //! Echoed in the error SYNC_STATUS so the phone can match it to its run.
+    private var _syncId as String? = null;
 
     function initialize() {
         SyncDelegate.initialize();
@@ -92,6 +95,10 @@ class PNTomeSyncDelegate extends Communications.SyncDelegate {
             }
 
             var manifest = Repo.loadPendingManifest();
+            if (manifest != null) {
+                var syncId = manifest.get(Messages.FIELD_SYNC_ID);
+                _syncId = (syncId instanceof String) ? (syncId as String) : null;
+            }
             if (manifest == null) {
                 // isSyncNeeded() gates this, but a manifest could have been cleared
                 // between the decision and the start. Nothing to do → complete with
@@ -227,6 +234,7 @@ class PNTomeSyncDelegate extends Communications.SyncDelegate {
                 Messages.FIELD_SERVER_URL => serverUrl,
                 Messages.FIELD_TRACKS => cleanTracks
             };
+            Messages.putSyncId(manifest, _syncId);
 
             startDownload(manifest, pairing);
         } catch (ex) {
@@ -311,6 +319,7 @@ class PNTomeSyncDelegate extends Communications.SyncDelegate {
                 return;
             }
             var status = Messages.buildSyncStatus(pairingId, "error", 0, 0, 0, error);
+            Messages.putSyncId(status, _syncId);
             control.transmit(status, null, null);
         } catch (ex) {
             // Best-effort phone notification; the system sync UI still reflects the

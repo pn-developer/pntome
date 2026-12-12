@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.filter
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import dev.pntome.app.net.server.TransferProgress
 import kotlinx.coroutines.delay
@@ -325,7 +326,10 @@ class SyncOrchestrator @Inject constructor(
             // Start watching real HTTP byte activity so the UI shows download progress/speed even
             // if the watch never sends SYNC_STATUS (observed in the field).
             transferMonitor.begin(session)
-            logger.i(tag, "sync session installed; sending SYNC_MANIFEST (serverUrl=$serverUrl, tracks=${manifest.tracks.size})")
+            // A fresh id per run: the watch echoes it in SYNC_STATUS, so a late status from an
+            // older (e.g. cancelled) run cannot end this one.
+            val syncId = UUID.randomUUID().toString()
+            logger.i(tag, "sync session installed; sending SYNC_MANIFEST (serverUrl=$serverUrl, tracks=${manifest.tracks.size}, syncId=$syncId)")
 
             // Req 6.1: tell the watch where to fetch and what to fetch. The ControlChannel impl
             // (ConnectIqManager) applies the retry/backoff (Req 10.2).
@@ -341,7 +345,8 @@ class SyncOrchestrator @Inject constructor(
                         SyncManifest(
                             pairingId = pairing.pairingId,
                             serverUrl = serverUrl,
-                            tracks = manifest.tracks
+                            tracks = manifest.tracks,
+                            syncId = syncId
                         )
                     )
                 }
@@ -350,6 +355,7 @@ class SyncOrchestrator @Inject constructor(
                     // progress onto `state`. collectStatuses returns the terminal SyncState.
                     collectStatuses(
                         pairing,
+                        syncId = syncId,
                         totalTracks = manifest.tracks.size,
                         serverUrl = serverUrl,
                         networkKind = networkKind,
@@ -520,6 +526,7 @@ class SyncOrchestrator @Inject constructor(
      */
     private suspend fun collectStatuses(
         pairing: PairingRecord,
+        syncId: String,
         totalTracks: Int,
         serverUrl: String,
         networkKind: LanKind? = null,
@@ -596,13 +603,24 @@ class SyncOrchestrator @Inject constructor(
                 }
 
                 is ProgressEvent.Watch -> {
-                    lastActivityMs = System.currentTimeMillis()
-                    watchActive = true
                     val status = event.status
                     if (status.pairingId != pairing.pairingId) {
                         logger.w(tag, "SYNC_STATUS ignored: pairingId mismatch (got=${status.pairingId})")
                         return@collectUntil
                     }
+                    // A status from another run (typically the final status of a cancelled sync
+                    // arriving after this one started). Null = older watch build: accepted.
+                    if (status.syncId != null && status.syncId != syncId) {
+                        logger.w(
+                            tag,
+                            "SYNC_STATUS ignored: from another sync run (syncId=${status.syncId}, " +
+                                "current=$syncId, done=${status.done}/${status.total}, error=${status.error})"
+                        )
+                        return@collectUntil
+                    }
+                    // Only a status of THIS run counts as watch activity.
+                    lastActivityMs = System.currentTimeMillis()
+                    watchActive = true
                     val total = if (status.total > 0) status.total else totalTracks
                     logger.i(
                         tag,

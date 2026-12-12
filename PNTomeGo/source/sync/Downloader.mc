@@ -154,6 +154,9 @@ class Downloader {
     //! up to (MAX_ATTEMPTS - 1) retries. Kept low so a persistently failing track
     //! can't stall the whole sync.
     private const MAX_ATTEMPTS = 3;
+    //! finish() error label when the phone stopped answering (see isPhoneUnreachable). Shown on the
+    //! phone as the reason the last transfer stopped early.
+    private const ERROR_PHONE_UNREACHABLE = "phone unreachable";
 
     //! Base backoff delay (ms) between retries of the current track. The delay
     //! grows with the attempt number (attempt * BACKOFF_BASE_MS) for a simple
@@ -619,10 +622,25 @@ class Downloader {
             scheduleRetry();
             return;
         }
-        // Retries exhausted → record the failure and continue with the next track.
+        // Retries exhausted → record the failure.
         trackFailed(_lastCode.toString());
+        if (isPhoneUnreachable(_lastCode)) {
+            // The phone's server is gone (cancelled on the phone, app killed, Wi-Fi lost): every
+            // remaining track would fail the same way and be listed as a failed file. Stop the
+            // whole sync instead, keeping what was stored (finish(error) does not reconcile).
+            DebugLog.log("DL", "phone unreachable (code=" + _lastCode.toString() + ") -> stopping the sync");
+            finish(ERROR_PHONE_UNREACHABLE);
+            return;
+        }
         advanceCursor();
         issueNext();
+    }
+
+    //! Whether a final response code means the phone's server cannot be reached at all, rather
+    //! than a problem with this one track. 0: observed for every request once the phone stopped
+    //! its server (connection refused); BLE_CONNECTION_UNAVAILABLE (-104): no link to the phone.
+    private function isPhoneUnreachable(code as Number) as Boolean {
+        return code == 0 || code == -104;
     }
 
     //! Schedule a retry of the current track after a linear backoff
@@ -863,6 +881,9 @@ class Downloader {
             return null;
         }
         var msg = Messages.buildSyncStatus(pairingId, state, done, total, 0, error);
+        // The id of the manifest THIS sync started from, captured at start: a newer manifest that
+        // arrives meanwhile must not relabel this run's statuses.
+        Messages.putSyncId(msg, _manifest.get(Messages.FIELD_SYNC_ID));
         msg.put(Messages.FIELD_STORED, _stored);
         msg.put(Messages.FIELD_FAILED, _failed);
         msg.put(Messages.FIELD_SKIPPED, _skippedUnsupported);

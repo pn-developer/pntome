@@ -491,6 +491,63 @@ class SyncOrchestratorTest {
         assertFalse(httpServer.isRunning)
     }
 
+    // --- Sync run id --------------------------------------------------------------------------
+
+    @Test
+    fun `each sync sends a fresh syncId`() = runBlocking {
+        pairingStore.save(pairing)
+        seedTracks(track("a"))
+        val first = startSyncAsync()
+        val firstId = (awaitSent() as SyncManifest).syncId
+        channel.emitIncoming(terminalStatus(done = 1, total = 1, bytes = 1L, syncId = firstId))
+        awaitTerminal(first)
+        channel.sent.clear()
+
+        val second = startSyncAsync()
+        val secondId = (awaitSent() as SyncManifest).syncId
+        channel.emitIncoming(terminalStatus(done = 1, total = 1, bytes = 1L, syncId = secondId))
+        awaitTerminal(second)
+
+        assertNotNull(firstId)
+        assertNotNull(secondId)
+        assertTrue("syncId must differ per run", firstId != secondId)
+    }
+
+    @Test
+    fun `a final status from another sync run is ignored`() = runBlocking {
+        pairingStore.save(pairing)
+        seedTracks(track("a"), track("b"))
+        val run = startSyncAsync()
+        val syncId = (awaitSent() as SyncManifest).syncId
+
+        // The cancelled previous run's final status lands after this sync started.
+        channel.emitIncoming(terminalStatus(done = 2, total = 2, bytes = 1L, syncId = "older-run"))
+        delay(200)
+        assertFalse("a stale status must not finish the sync", run.isCompleted)
+        assertTrue(httpServer.isRunning)
+
+        channel.emitIncoming(terminalStatus(done = 2, total = 2, bytes = 1L, syncId = syncId))
+        assertTrue(awaitTerminal(run) is SyncState.Completed)
+    }
+
+    @Test
+    fun `an error status from another sync run is ignored`() = runBlocking {
+        pairingStore.save(pairing)
+        seedTracks(track("a"))
+        val run = startSyncAsync()
+        val syncId = (awaitSent() as SyncManifest).syncId
+
+        channel.emitIncoming(
+            terminalStatus(done = 0, total = 1, bytes = 0L, syncId = "older-run")
+                .copy(state = "error", error = "phone unreachable")
+        )
+        delay(200)
+        assertFalse(run.isCompleted)
+
+        channel.emitIncoming(terminalStatus(done = 1, total = 1, bytes = 1L, syncId = syncId))
+        assertTrue(awaitTerminal(run) is SyncState.Completed)
+    }
+
     // --- Cancel (Req 6.5) -----------------------------------------------------------------------
 
     @Test
@@ -663,14 +720,16 @@ class SyncOrchestratorTest {
         rptStored = 6,
     )
 
-    private fun terminalStatus(done: Int, total: Int, bytes: Long): SyncStatus =
+    /** A terminal status; [syncId] null models an older watch build that sends none. */
+    private fun terminalStatus(done: Int, total: Int, bytes: Long, syncId: String? = null): SyncStatus =
         SyncStatus(
             pairingId = pairing.pairingId,
             state = "done",
             done = done,
             total = total,
             bytesDone = bytes,
-            error = null
+            error = null,
+            syncId = syncId
         )
 
     private suspend fun seedTracks(vararg tracks: Track) {

@@ -140,6 +140,12 @@ class SyncController {
                 Messages.FIELD_SERVER_URL => serverUrl,
                 Messages.FIELD_TRACKS => cleanTracks
             };
+            // Sync run id (optional): stored with the manifest so every SYNC_STATUS of the sync
+            // started from it carries the same id (see Messages.FIELD_SYNC_ID).
+            var syncId = Protocol.getString(msg, Messages.FIELD_SYNC_ID);
+            if (syncId != null && !syncId.equals("")) {
+                manifest.put(Messages.FIELD_SYNC_ID, syncId);
+            }
             _pendingManifest = manifest;
 
             // Diagnostic: confirm the watch RECEIVED and parsed a SYNC_MANIFEST. Visible in the
@@ -312,8 +318,11 @@ class SyncController {
             if (n <= 0) {
                 return;
             }
-            _control.transmit(
-                Messages.buildSyncStatus(pairingId as String, "uptodate", n, n, 0, null), null, null);
+            var status = Messages.buildSyncStatus(pairingId as String, "uptodate", n, n, 0, null);
+            // Answer the manifest that was just received (it is _pendingManifest).
+            var pending = _pendingManifest;
+            Messages.putSyncId(status, pending == null ? null : pending.get(Messages.FIELD_SYNC_ID));
+            _control.transmit(status, null, null);
 
             // Also forward the watch debug log (one line per message, see DebugLog). Safe here:
             // nothing new means no startSync(), so this process is not about to exit mid-send.

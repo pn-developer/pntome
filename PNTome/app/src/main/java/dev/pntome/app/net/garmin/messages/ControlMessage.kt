@@ -75,6 +75,8 @@ data class SyncManifest(
     @SerialName("pairingId") override val pairingId: String,
     @SerialName("serverUrl") val serverUrl: String,
     @SerialName("tracks") val tracks: List<ManifestTrack> = emptyList(),
+    /** Id of this sync run; the watch echoes it in every SYNC_STATUS of the sync it starts. */
+    @SerialName("syncId") val syncId: String? = null,
     @SerialName("v") override val v: Int = PROTOCOL_VERSION
 ) : ControlMessage()
 
@@ -116,6 +118,8 @@ data class SyncStatus(
     @SerialName("stored") val stored: Int? = null,
     @SerialName("failed") val failed: Int? = null,
     @SerialName("skipped") val skipped: Int? = null,
+    /** The [SyncManifest.syncId] this status belongs to; null from older watch builds. */
+    @SerialName("syncId") val syncId: String? = null,
     @SerialName("v") override val v: Int = PROTOCOL_VERSION
 ) : ControlMessage()
 
