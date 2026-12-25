@@ -103,6 +103,12 @@ handle_watch() {
     "${KIO[@]}" copy "file://$tmp_dir/$log_name" "$log_url" || { rm -rf "$tmp_dir"; die "cannot create $log_url"; }
     rm -rf "$tmp_dir"
   fi
+  # A .prg from an earlier deploy stays on the watch until it is disconnected (that is when the
+  # watch installs it). MTP refuses to overwrite it ("Access denied"), so remove it first.
+  if mtp_ls "$apps" | grep -q -x "$(basename "$prg")"; then
+    echo "   removing earlier, not yet installed $(basename "$prg")"
+    "${KIO[@]}" rm "${apps}/$(basename "$prg")" || die "cannot remove old ${apps}/$(basename "$prg")"
+  fi
   echo "   copying $(basename "$prg") -> GARMIN/${apps_name}/"
   "${KIO[@]}" --overwrite copy "file://$PWD/$prg" "${apps}/$(basename "$prg")" \
     || die "copy of $prg failed"
